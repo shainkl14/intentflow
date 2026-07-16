@@ -1,0 +1,34 @@
+{
+  "name": "stellar-intent-solver",
+  "version": "0.1.0",
+  "author": "Shaheen Abdul Jaleel <shainkl14@gmail.com>",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "frontend",
+    "solvers/reference-solver"
+  ],
+  "scripts": {
+    "build": "npm run build -w @stellar-intent/shared && npm run build -w @stellar-intent/indexer && npm run build -w @stellar-intent/pathfinder && npm run build -w @stellar-intent/intent-api && npm run build -w @stellar-intent/sdk && npm run build -w @stellar-intent/reference-solver",
+    "build:all": "npm run build && npm run build -w @stellar-intent/frontend",
+    "dev:api": "npm run dev -w @stellar-intent/intent-api",
+    "dev:frontend": "npm run dev -w @stellar-intent/frontend",
+    "dev:solver": "npm run dev -w @stellar-intent/reference-solver",
+    "predev": "npm install --ignore-scripts=false && npm rebuild esbuild",
+    "dev": "concurrently -k -n api,solver,frontend -c blue,yellow,magenta \"npm run dev:api\" \"npm run dev:solver\" \"npm run dev:frontend\"",
+    "test": "npm run build -w @stellar-intent/shared && npm run build -w @stellar-intent/pathfinder && npm run build -w @stellar-intent/intent-api && npm run test -w @stellar-intent/pathfinder && npm run test -w @stellar-intent/intent-api && npm run test -w @stellar-intent/shared",
+    "smoke": "node scripts/smoke-e2e.mjs",
+    "contract:build": "cd contracts && stellar contract build --package intent_reactor"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "optionalDependencies": {
+    "@esbuild/win32-x64": "^0.28.1"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "tsx": "^4.19.0",
+    "typescript": "^5"
+  }
+}

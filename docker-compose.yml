@@ -1,0 +1,55 @@
+services:
+  intent-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    ports:
+      - "8787:8787"
+    environment:
+      - STELLAR_NETWORK=testnet
+      - PORT=8787
+      - INDEXER_POLL_MS=30000
+      - DEMO_MODE=${DEMO_MODE:-true}
+      - SOROSWAP_API_KEY=${SOROSWAP_API_KEY:-}
+    volumes:
+      - ./packages:/app/packages
+      - ./solvers:/app/solvers
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8787/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    command: npm run dev -w @stellar-intent/intent-api
+
+  reference-solver:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    environment:
+      - STELLAR_NETWORK=testnet
+      - INTENT_API_URL=http://intent-api:8787
+      - SOLVER_SECRET_KEY=${SOLVER_SECRET_KEY:-}
+      - SOLVER_POLL_MS=1500
+      - DEMO_MODE=${DEMO_MODE:-true}
+    depends_on:
+      intent-api:
+        condition: service_healthy
+    volumes:
+      - ./packages:/app/packages
+      - ./solvers:/app/solvers
+    command: npm run dev -w @stellar-intent/reference-solver
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    ports:
+      - "3001:3001"
+    environment:
+      - NEXT_PUBLIC_INTENT_API_URL=http://localhost:8787
+    depends_on:
+      intent-api:
+        condition: service_healthy
+    volumes:
+      - ./frontend:/app/frontend
+      - ./packages:/app/packages
