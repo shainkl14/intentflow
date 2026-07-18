@@ -4,6 +4,9 @@ use soroban_sdk::{
     contract, contracterror, contractimpl, contracttype, token, Address, BytesN, Env,
 };
 
+/// 50 XLM in stroops (7 decimals).
+pub const EMERGENCY_RESERVE_AMOUNT: i128 = 500_000_000;
+
 #[contracttype]
 #[derive(Clone)]
 pub enum DataKey {
@@ -11,6 +14,9 @@ pub enum DataKey {
     TokenIn,
     TokenOut,
     Nonce(Address, BytesN<32>),
+    EmergencyBeneficiary,
+    EmergencyToken,
+    EmergencyRedeemed,
 }
 
 #[contracterror]
@@ -25,6 +31,9 @@ pub enum ReactorError {
     Unauthorized = 6,
     InvalidIntentHash = 7,
     AlreadyInitialized = 8,
+    EmergencyNotConfigured = 9,
+    EmergencyAlreadyRedeemed = 10,
+    InsufficientReserve = 11,
 }
 
 #[contract]
@@ -120,6 +129,95 @@ impl IntentReactor {
             .get(&DataKey::Admin)
             .unwrap_or_else(|| panic_with_error!(env, ReactorError::NotInitialized))
     }
+
+    /// Configure a one-time 50 XLM emergency reserve redeemable only by `beneficiary`.
+    /// Fund the contract with at least 50 XLM (SAC) before redemption.
+    pub fn configure_emergency_reserve(env: Env, admin: Address, beneficiary: Address, token: Address) {
+        admin.require_auth();
+        let stored_admin: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Admin)
+            .unwrap_or_else(|| panic_with_error!(env, ReactorError::NotInitialized));
+        if admin != stored_admin {
+            panic_with_error!(env, ReactorError::Unauthorized);
+        }
+
+        env.storage()
+            .instance()
+            .set(&DataKey::EmergencyBeneficiary, &beneficiary);
+        env.storage().instance().set(&DataKey::EmergencyToken, &token);
+        env.storage()
+            .instance()
+            .set(&DataKey::EmergencyRedeemed, &false);
+    }
+
+    /// Redeem the full 50 XLM emergency reserve. Callable only by the configured beneficiary.
+    pub fn redeem_emergency_reserve(env: Env, beneficiary: Address) -> i128 {
+        beneficiary.require_auth();
+
+        let configured: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::EmergencyBeneficiary)
+            .unwrap_or_else(|| panic_with_error!(env, ReactorError::EmergencyNotConfigured));
+        if beneficiary != configured {
+            panic_with_error!(env, ReactorError::Unauthorized);
+        }
+
+        let redeemed: bool = env
+            .storage()
+            .instance()
+            .get(&DataKey::EmergencyRedeemed)
+            .unwrap_or(false);
+        if redeemed {
+            panic_with_error!(env, ReactorError::EmergencyAlreadyRedeemed);
+        }
+
+        let token: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::EmergencyToken)
+            .unwrap_or_else(|| panic_with_error!(env, ReactorError::EmergencyNotConfigured));
+        let token_client = token::Client::new(&env, &token);
+        let contract = env.current_contract_address();
+        let balance = token_client.balance(&contract);
+        if balance < EMERGENCY_RESERVE_AMOUNT {
+            panic_with_error!(env, ReactorError::InsufficientReserve);
+        }
+
+        token_client.transfer(&contract, &beneficiary, &EMERGENCY_RESERVE_AMOUNT);
+        env.storage()
+            .instance()
+            .set(&DataKey::EmergencyRedeemed, &true);
+
+        EMERGENCY_RESERVE_AMOUNT
+    }
+
+    pub fn get_emergency_beneficiary(env: Env) -> Address {
+        env.storage()
+            .instance()
+            .get(&DataKey::EmergencyBeneficiary)
+            .unwrap_or_else(|| panic_with_error!(env, ReactorError::EmergencyNotConfigured))
+    }
+
+    pub fn get_emergency_token(env: Env) -> Address {
+        env.storage()
+            .instance()
+            .get(&DataKey::EmergencyToken)
+            .unwrap_or_else(|| panic_with_error!(env, ReactorError::EmergencyNotConfigured))
+    }
+
+    pub fn get_emergency_reserve_amount(_env: Env) -> i128 {
+        EMERGENCY_RESERVE_AMOUNT
+    }
+
+    pub fn is_emergency_redeemed(env: Env) -> bool {
+        env.storage()
+            .instance()
+            .get(&DataKey::EmergencyRedeemed)
+            .unwrap_or(false)
+    }
 }
 
 #[cfg(test)]
@@ -167,5 +265,45 @@ mod test {
         );
         assert_eq!(out, 90_000);
         assert!(client.is_nonce_used(&user, &nonce));
+    }
+
+    #[test]
+    fn emergency_reserve_redeemable_once_by_beneficiary() {
+        let env = Env::default();
+        env.mock_all_auths();
+
+        let admin = Address::generate(&env);
+        let beneficiary = Address::generate(&env);
+        let other = Address::generate(&env);
+
+        let contract_id = env.register(IntentReactor, ());
+        let client = IntentReactorClient::new(&env, &contract_id);
+
+        let token_in = env
+            .register_stellar_asset_contract_v2(admin.clone())
+            .address();
+        let token_out = env
+            .register_stellar_asset_contract_v2(admin.clone())
+            .address();
+
+        client.init(&admin, &token_in, &token_out);
+        client.configure_emergency_reserve(&admin, &beneficiary, &token_in);
+
+        let token_client = token::Client::new(&env, &token_in);
+        token_client.mint(&contract_id, &EMERGENCY_RESERVE_AMOUNT);
+
+        assert_eq!(client.get_emergency_reserve_amount(), EMERGENCY_RESERVE_AMOUNT);
+        assert!(!client.is_emergency_redeemed());
+
+        let redeemed = client.redeem_emergency_reserve(&beneficiary);
+        assert_eq!(redeemed, EMERGENCY_RESERVE_AMOUNT);
+        assert_eq!(
+            token_client.balance(&beneficiary),
+            EMERGENCY_RESERVE_AMOUNT
+        );
+        assert!(client.is_emergency_redeemed());
+
+        let result = client.try_redeem_emergency_reserve(&other);
+        assert_eq!(result, Err(Ok(ReactorError::Unauthorized)));
     }
 }

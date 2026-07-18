@@ -1,0 +1,21 @@
+{
+  "name": "IntentFlow",
+  "short_name": "IntentFlow",
+  "description": "Intent-centric swap routing across Stellar liquidity",
+  "start_url": "/swap",
+  "display": "standalone",
+  "background_color": "#f3f1ec",
+  "theme_color": "#1f5a7a",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

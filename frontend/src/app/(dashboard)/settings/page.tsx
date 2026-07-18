@@ -2,11 +2,13 @@
 
 import { PageHeader } from "@/components/PageHeader";
 import { useSettings, type Network } from "@/lib/settings";
+import { useOnboardingContext } from "@/components/onboarding/OnboardingProvider";
 
 const SLIPPAGE_PRESETS = [10, 50, 100];
 
 export default function SettingsPage() {
   const { settings, update, reset } = useSettings();
+  const { restart, completed } = useOnboardingContext();
 
   return (
     <div>
@@ -164,6 +166,20 @@ export default function SettingsPage() {
                   settings.expertMode ? "left-6" : "left-1"
                 }`}
               />
+            </button>
+          </div>
+        </section>
+
+        <section className="panel lg:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+            <div>
+              <h2 className="text-sm font-semibold">Getting started guide</h2>
+              <p className="mt-1 text-sm text-[var(--muted)]">
+                Walk through wallet connect, quotes, signing, and Order Flow Auctions.
+              </p>
+            </div>
+            <button type="button" onClick={() => restart()} className="btn-outline min-h-11 px-4">
+              {completed ? "Restart guide" : "Open guide"}
             </button>
           </div>
         </section>

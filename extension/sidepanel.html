@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>IntentFlow</title>
+    <link rel="stylesheet" href="sidepanel.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="header">
+        <div class="brand">
+          <span class="mark">IF</span>
+          <div>
+            <h1>IntentFlow</h1>
+            <p>Intent-centric swaps</p>
+          </div>
+        </div>
+        <button id="refresh" class="icon-btn" title="Refresh health" aria-label="Refresh health">↻</button>
+      </header>
+
+      <section class="card status-card">
+        <div class="status-row">
+          <span class="status-dot" id="api-dot"></span>
+          <div class="status-meta">
+            <strong>Intent API</strong>
+            <span id="api-endpoint">localhost:8787</span>
+          </div>
+          <span id="api-pill" class="pill offline">…</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <p class="eyebrow">Setup checklist</p>
+        <ul id="steps" class="steps"></ul>
+        <div class="progress"><div id="progress-bar" class="progress-bar"></div></div>
+      </section>
+
+      <section class="card">
+        <p class="eyebrow">Reactor contract</p>
+        <div class="field">
+          <input id="contract-id" type="text" placeholder="C… contract ID" autocomplete="off" spellcheck="false" />
+          <button id="save-contract" class="ghost small">Save</button>
+        </div>
+        <p id="contract-hint" class="hint">Stored locally for quick reference.</p>
+      </section>
+
+      <section class="card">
+        <p class="eyebrow">Quick actions</p>
+        <div class="links" id="links"></div>
+      </section>
+
+      <footer class="foot">
+        <button type="button" id="mark-done" class="ghost">Mark all complete</button>
+      </footer>
+    </div>
+    <script src="sidepanel.js"></script>
+  </body>
+</html>

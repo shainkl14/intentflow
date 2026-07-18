@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import type { AuctionState } from "@stellar-intent/shared";
 import { stroopsToDecimal } from "@stellar-intent/shared";
 import { PageHeader } from "@/components/PageHeader";
@@ -106,9 +107,14 @@ export default function IntentsPage() {
           </div>
           <div className="panel overflow-hidden">
             {live.length === 0 ? (
-              <p className="px-5 py-10 text-center text-sm text-[var(--muted)]">
-                No auctions in API memory yet. Open one from Swap.
-              </p>
+              <div className="px-5 py-10 text-center">
+                <p className="text-sm text-[var(--muted)]">
+                  No auctions in API memory yet. Sign a swap intent to open your first Order Flow Auction.
+                </p>
+                <Link href="/swap" className="btn-accent mt-4 inline-flex min-h-11 items-center px-5">
+                  Run your first swap
+                </Link>
+              </div>
             ) : (
               <ul className="divide-y divide-[var(--line)]">
                 {live.map((a) => (

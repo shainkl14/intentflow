@@ -1,0 +1,96 @@
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  min-width: 300px;
+  font-family: "Source Sans 3", system-ui, sans-serif;
+  background: #f3f1ec;
+  color: #141816;
+}
+.shell {
+  min-height: 100%;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brand { display: flex; gap: 10px; align-items: center; }
+.mark {
+  width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center;
+  background: rgba(31, 90, 122, 0.12); color: #1f5a7a; font-size: 11px; font-weight: 700;
+}
+.brand h1 { margin: 0; font-size: 15px; font-weight: 600; }
+.brand p { margin: 2px 0 0; font-size: 11px; color: #6b736e; }
+.icon-btn {
+  width: 34px; height: 34px; border-radius: 9px; border: 1px solid #ddd8ce;
+  background: #fff; color: #334155; font-size: 15px; cursor: pointer; flex-shrink: 0;
+}
+.icon-btn:hover { background: #faf9f6; }
+.icon-btn.spin { animation: spin 0.6s linear; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.card {
+  border: 1px solid #ddd8ce; background: #ffffff;
+  border-radius: 8px; padding: 12px; box-shadow: 0 1px 2px rgba(20,24,22,0.04);
+}
+.eyebrow {
+  margin: 0 0 10px; font-size: 10px; font-weight: 700; letter-spacing: 0.14em;
+  text-transform: uppercase; color: #1f5a7a;
+}
+
+.status-row { display: flex; align-items: center; gap: 10px; }
+.status-dot { width: 10px; height: 10px; border-radius: 50%; background: #c4bdb0; flex-shrink: 0; }
+.status-dot.online { background: #1f6b4a; box-shadow: 0 0 0 4px rgba(31,107,74,0.15); }
+.status-dot.offline { background: #a33b2b; box-shadow: 0 0 0 4px rgba(163,59,43,0.12); }
+.status-meta { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.status-meta strong { font-size: 12px; }
+.status-meta span { font-size: 11px; color: #6b736e; }
+.pill {
+  font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em;
+  padding: 6px 10px; border-radius: 999px; border: 1px solid #ddd8ce; white-space: nowrap;
+}
+.pill.online { color: #1f6b4a; background: rgba(31,107,74,0.1); }
+.pill.offline { color: #a33b2b; background: rgba(163,59,43,0.1); }
+
+.steps { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.steps li { display: flex; gap: 10px; align-items: flex-start; }
+.check {
+  width: 28px; height: 28px; border-radius: 6px; border: 1px solid #c4bdb0;
+  background: #faf9f6; color: #6b736e; font-size: 11px; font-weight: 700;
+  cursor: pointer; flex-shrink: 0;
+}
+.steps li.done .check {
+  background: rgba(31,90,122,0.12); border-color: rgba(31,90,122,0.35); color: #1f5a7a;
+}
+.steps strong { display: block; font-size: 12px; margin-bottom: 2px; }
+.steps p { margin: 0; font-size: 11px; line-height: 1.45; color: #6b736e; }
+.progress { height: 6px; border-radius: 999px; background: #e8e4db; overflow: hidden; }
+.progress-bar { height: 100%; width: 0; background: #1f5a7a; transition: width 0.25s ease; }
+
+.field { display: flex; gap: 8px; }
+.field input {
+  flex: 1; min-width: 0; height: 36px; border-radius: 8px; border: 1px solid #ddd8ce;
+  padding: 0 10px; font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.field input:focus { outline: none; border-color: #1f5a7a; box-shadow: 0 0 0 3px rgba(31,90,122,0.12); }
+.hint { margin: 8px 0 0; font-size: 10px; color: #9ca39e; }
+.hint.saved { color: #1f6b4a; }
+
+.links { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.link {
+  display: flex; flex-direction: column; gap: 2px; padding: 10px; border-radius: 8px;
+  border: 1px solid #ddd8ce; background: #faf9f6; text-decoration: none; cursor: pointer;
+}
+.link:hover { border-color: rgba(31,90,122,0.35); background: rgba(31,90,122,0.05); }
+.link strong { font-size: 12px; color: #141816; }
+.link span { font-size: 10px; color: #6b736e; }
+
+.foot { margin-top: auto; }
+.ghost {
+  width: 100%; min-height: 38px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  display: grid; place-items: center; cursor: pointer;
+  border: 1px solid #c4bdb0; background: transparent; color: #3d4540;
+}
+.ghost:hover { background: #faf9f6; }
+.ghost.small { width: auto; padding: 0 14px; min-height: 36px; }

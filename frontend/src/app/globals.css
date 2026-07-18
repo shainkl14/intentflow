@@ -313,3 +313,18 @@ body {
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter,
+  .solver-bar {
+    animation: none !important;
+  }
+
+  * {
+    scroll-behavior: auto !important;
+  }
+
+  .motion-reduce\:transition-none {
+    transition: none !important;
+  }
+}

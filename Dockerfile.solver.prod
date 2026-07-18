@@ -1,0 +1,15 @@
+FROM node:20-alpine
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+COPY packages ./packages
+COPY solvers ./solvers
+
+RUN npm ci \
+  && npm run build -w @stellar-intent/shared \
+  && npm run build -w @stellar-intent/sdk \
+  && npm run build -w @stellar-intent/reference-solver
+
+ENV NODE_ENV=production
+
+CMD ["npm", "run", "start", "-w", "@stellar-intent/reference-solver"]

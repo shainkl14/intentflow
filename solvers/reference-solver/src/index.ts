@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { createServer } from "node:http";
 import { Keypair } from "@stellar/stellar-sdk";
 import { IntentClient } from "@stellar-intent/sdk";
 import {
@@ -9,6 +10,7 @@ import {
 import { createHash } from "node:crypto";
 
 const API_URL = process.env.INTENT_API_URL ?? "http://localhost:8787";
+const HEALTH_PORT = Number(process.env.PORT ?? 0);
 const POLL_MS = Number(process.env.SOLVER_POLL_MS ?? 1500);
 const SOLVER_ID = process.env.SOLVER_ID ?? "reference-solver-1";
 /** Improve quoted out by 0.5% so this solver wins OFA demos. */
@@ -180,6 +182,23 @@ async function main() {
   );
 
   await waitForApi();
+
+  if (HEALTH_PORT > 0) {
+    createServer((_req, res) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(
+        JSON.stringify({ ok: true, service: "reference-solver", solver_id: SOLVER_ID }),
+      );
+    }).listen(HEALTH_PORT, () => {
+      console.log(
+        JSON.stringify({
+          scope: "solver",
+          message: "health_server",
+          port: HEALTH_PORT,
+        }),
+      );
+    });
+  }
 
   // Immediate first poll, then interval (keep process alive).
   const tick = () =>

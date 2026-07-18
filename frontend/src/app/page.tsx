@@ -313,6 +313,9 @@ export default function LandingPage() {
                 <code>npm i stellar-intent-solver</code>
               </div>
               <Link href="/swap" className="cta-btn">Start Swapping <span>&rarr;</span></Link>
+              <Link href="/swap?onboard=1" className="cta-btn" style={{ background: "transparent", border: "1px solid rgba(255,255,255,0.35)" }}>
+                Getting started <span>&rarr;</span>
+              </Link>
             </div>
           </div>
           <div className="bounce-arrow">
