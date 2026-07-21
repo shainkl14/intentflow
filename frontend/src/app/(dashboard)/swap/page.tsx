@@ -8,6 +8,7 @@ export default function SwapPage() {
         eyebrow="Trade"
         title="Swap"
         description="Compare SDEX and Soroban routes, then sign a swap intent for solver competition via Order Flow Auction."
+        tourId="swap-header"
       />
       <SwapPanel />
     </div>

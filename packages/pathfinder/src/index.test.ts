@@ -38,4 +38,48 @@ describe("findBestPath", () => {
     assert.equal(plan.execution_env, "soroban");
     assert.ok(BigInt(plan.estimated_amount_out) > 0n);
   });
+
+  it("returns null for empty graph", () => {
+    const empty: LiquidityGraph = {
+      assets: new Set(["contract:A", "contract:B"]),
+      edges: [],
+      updated_at: Date.now(),
+    };
+    assert.equal(
+      findBestPath(empty, "contract:A", "contract:B", 1_000_000_000n, "soroban"),
+      null,
+    );
+  });
+
+  it("finds two-hop path via intermediate", () => {
+    const multi: LiquidityGraph = {
+      assets: new Set(["contract:A", "contract:M", "contract:B"]),
+      edges: [
+        {
+          id: "pool:am",
+          venue: "soroswap",
+          execution_env: "soroban",
+          token_a: "contract:A",
+          token_b: "contract:M",
+          reserve_a: 100_000_000_000_000n,
+          reserve_b: 50_000_000_000_000n,
+          fee_bps: 30,
+        },
+        {
+          id: "pool:mb",
+          venue: "soroswap",
+          execution_env: "soroban",
+          token_a: "contract:M",
+          token_b: "contract:B",
+          reserve_a: 50_000_000_000_000n,
+          reserve_b: 20_000_000_000_000n,
+          fee_bps: 30,
+        },
+      ],
+      updated_at: Date.now(),
+    };
+    const plan = findBestPath(multi, "contract:A", "contract:B", 1_000_000_000n, "soroban");
+    assert.ok(plan);
+    assert.equal(plan.hops.length, 2);
+  });
 });

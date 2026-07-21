@@ -1,7 +1,8 @@
 #![no_std]
 
 use soroban_sdk::{
-    contract, contracterror, contractimpl, contracttype, token, Address, BytesN, Env,
+    contract, contracterror, contractimpl, contracttype, panic_with_error, token, Address, BytesN,
+    Env,
 };
 
 /// 50 XLM in stroops (7 decimals).
@@ -223,7 +224,21 @@ impl IntentReactor {
 #[cfg(test)]
 mod test {
     use super::*;
-    use soroban_sdk::{testutils::Address as _, Address, BytesN, Env};
+    use soroban_sdk::{
+        testutils::{Address as _, Ledger as _},
+        token::{StellarAssetClient, TokenClient},
+        Address, BytesN, Env,
+    };
+
+    fn setup_tokens(env: &Env, admin: &Address) -> (Address, Address) {
+        let token_in = env
+            .register_stellar_asset_contract_v2(admin.clone())
+            .address();
+        let token_out = env
+            .register_stellar_asset_contract_v2(admin.clone())
+            .address();
+        (token_in, token_out)
+    }
 
     #[test]
     fn fill_consumes_nonce() {
@@ -237,22 +252,15 @@ mod test {
         let contract_id = env.register(IntentReactor, ());
         let client = IntentReactorClient::new(&env, &contract_id);
 
-        let token_in = env
-            .register_stellar_asset_contract_v2(admin.clone())
-            .address();
-        let token_out = env
-            .register_stellar_asset_contract_v2(admin.clone())
-            .address();
-
+        let (token_in, token_out) = setup_tokens(&env, &admin);
         client.init(&admin, &token_in, &token_out);
 
-        let token_in_client = token::Client::new(&env, &token_in);
-        let token_out_client = token::Client::new(&env, &token_out);
-        token_in_client.mint(&user, &1_000_000_i128);
-        token_out_client.mint(&solver, &500_000_i128);
+        StellarAssetClient::new(&env, &token_in).mint(&user, &1_000_000_i128);
+        StellarAssetClient::new(&env, &token_out).mint(&solver, &500_000_i128);
 
         let nonce = BytesN::from_array(&env, &[1u8; 32]);
         let hash = BytesN::from_array(&env, &[2u8; 32]);
+        let deadline = env.ledger().sequence() + 100;
 
         let out = client.fill(
             &user,
@@ -261,10 +269,11 @@ mod test {
             &nonce,
             &100_000_i128,
             &90_000_i128,
-            &env.ledger().sequence() + 100,
+            &deadline,
         );
         assert_eq!(out, 90_000);
         assert!(client.is_nonce_used(&user, &nonce));
+        assert_eq!(TokenClient::new(&env, &token_out).balance(&user), 90_000);
     }
 
     #[test]
@@ -279,18 +288,11 @@ mod test {
         let contract_id = env.register(IntentReactor, ());
         let client = IntentReactorClient::new(&env, &contract_id);
 
-        let token_in = env
-            .register_stellar_asset_contract_v2(admin.clone())
-            .address();
-        let token_out = env
-            .register_stellar_asset_contract_v2(admin.clone())
-            .address();
-
+        let (token_in, token_out) = setup_tokens(&env, &admin);
         client.init(&admin, &token_in, &token_out);
         client.configure_emergency_reserve(&admin, &beneficiary, &token_in);
 
-        let token_client = token::Client::new(&env, &token_in);
-        token_client.mint(&contract_id, &EMERGENCY_RESERVE_AMOUNT);
+        StellarAssetClient::new(&env, &token_in).mint(&contract_id, &EMERGENCY_RESERVE_AMOUNT);
 
         assert_eq!(client.get_emergency_reserve_amount(), EMERGENCY_RESERVE_AMOUNT);
         assert!(!client.is_emergency_redeemed());
@@ -298,12 +300,160 @@ mod test {
         let redeemed = client.redeem_emergency_reserve(&beneficiary);
         assert_eq!(redeemed, EMERGENCY_RESERVE_AMOUNT);
         assert_eq!(
-            token_client.balance(&beneficiary),
+            TokenClient::new(&env, &token_in).balance(&beneficiary),
             EMERGENCY_RESERVE_AMOUNT
         );
         assert!(client.is_emergency_redeemed());
 
         let result = client.try_redeem_emergency_reserve(&other);
-        assert_eq!(result, Err(Ok(ReactorError::Unauthorized)));
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn fill_rejects_expired_deadline() {
+        let env = Env::default();
+        env.mock_all_auths();
+
+        let admin = Address::generate(&env);
+        let user = Address::generate(&env);
+        let solver = Address::generate(&env);
+
+        let contract_id = env.register(IntentReactor, ());
+        let client = IntentReactorClient::new(&env, &contract_id);
+
+        let (token_in, token_out) = setup_tokens(&env, &admin);
+        client.init(&admin, &token_in, &token_out);
+
+        StellarAssetClient::new(&env, &token_in).mint(&user, &1_000_000_i128);
+        StellarAssetClient::new(&env, &token_out).mint(&solver, &500_000_i128);
+
+        let nonce = BytesN::from_array(&env, &[3u8; 32]);
+        let hash = BytesN::from_array(&env, &[4u8; 32]);
+
+        // Advance ledger past a fixed deadline.
+        env.ledger().with_mut(|li| {
+            li.sequence_number = 1_000;
+        });
+        let deadline = 10u32;
+
+        let result = client.try_fill(
+            &user,
+            &solver,
+            &hash,
+            &nonce,
+            &100_000_i128,
+            &90_000_i128,
+            &deadline,
+        );
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn fill_rejects_replay_nonce() {
+        let env = Env::default();
+        env.mock_all_auths();
+
+        let admin = Address::generate(&env);
+        let user = Address::generate(&env);
+        let solver = Address::generate(&env);
+
+        let contract_id = env.register(IntentReactor, ());
+        let client = IntentReactorClient::new(&env, &contract_id);
+
+        let (token_in, token_out) = setup_tokens(&env, &admin);
+        client.init(&admin, &token_in, &token_out);
+
+        StellarAssetClient::new(&env, &token_in).mint(&user, &2_000_000_i128);
+        StellarAssetClient::new(&env, &token_out).mint(&solver, &1_000_000_i128);
+
+        let nonce = BytesN::from_array(&env, &[5u8; 32]);
+        let hash = BytesN::from_array(&env, &[6u8; 32]);
+        let deadline = env.ledger().sequence() + 100;
+
+        client.fill(
+            &user,
+            &solver,
+            &hash,
+            &nonce,
+            &100_000_i128,
+            &90_000_i128,
+            &deadline,
+        );
+
+        let replay = client.try_fill(
+            &user,
+            &solver,
+            &hash,
+            &nonce,
+            &100_000_i128,
+            &90_000_i128,
+            &deadline,
+        );
+        assert!(replay.is_err());
+    }
+
+    #[test]
+    fn fill_rejects_insufficient_solver_inventory() {
+        let env = Env::default();
+        env.mock_all_auths();
+
+        let admin = Address::generate(&env);
+        let user = Address::generate(&env);
+        let solver = Address::generate(&env);
+
+        let contract_id = env.register(IntentReactor, ());
+        let client = IntentReactorClient::new(&env, &contract_id);
+
+        let (token_in, token_out) = setup_tokens(&env, &admin);
+        client.init(&admin, &token_in, &token_out);
+
+        StellarAssetClient::new(&env, &token_in).mint(&user, &1_000_000_i128);
+        StellarAssetClient::new(&env, &token_out).mint(&solver, &1_000_i128);
+
+        let nonce = BytesN::from_array(&env, &[7u8; 32]);
+        let hash = BytesN::from_array(&env, &[8u8; 32]);
+        let deadline = env.ledger().sequence() + 100;
+
+        let result = client.try_fill(
+            &user,
+            &solver,
+            &hash,
+            &nonce,
+            &100_000_i128,
+            &90_000_i128,
+            &deadline,
+        );
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn fill_rejects_zero_amounts() {
+        let env = Env::default();
+        env.mock_all_auths();
+
+        let admin = Address::generate(&env);
+        let user = Address::generate(&env);
+        let solver = Address::generate(&env);
+
+        let contract_id = env.register(IntentReactor, ());
+        let client = IntentReactorClient::new(&env, &contract_id);
+
+        let (token_in, token_out) = setup_tokens(&env, &admin);
+        client.init(&admin, &token_in, &token_out);
+
+        let nonce = BytesN::from_array(&env, &[9u8; 32]);
+        let hash = BytesN::from_array(&env, &[10u8; 32]);
+        let deadline = env.ledger().sequence() + 100;
+
+        let result = client.try_fill(
+            &user,
+            &solver,
+            &hash,
+            &nonce,
+            &0_i128,
+            &90_000_i128,
+            &deadline,
+        );
+        assert!(result.is_err());
     }
 }

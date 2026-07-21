@@ -2,13 +2,13 @@
 
 import { PageHeader } from "@/components/PageHeader";
 import { useSettings, type Network } from "@/lib/settings";
-import { useOnboardingContext } from "@/components/onboarding/OnboardingProvider";
+import { useTourContext } from "@/components/tour/TourProvider";
 
 const SLIPPAGE_PRESETS = [10, 50, 100];
 
 export default function SettingsPage() {
   const { settings, update, reset } = useSettings();
-  const { restart, completed } = useOnboardingContext();
+  const { restart, completed } = useTourContext();
 
   return (
     <div>
@@ -16,15 +16,21 @@ export default function SettingsPage() {
         eyebrow="System"
         title="Settings"
         description="Stored in your browser. Applies to quotes, intents, and wallet signing."
+        tourId="settings-header"
         actions={
-          <button type="button" onClick={reset} className="btn-outline h-9 px-4">
+          <button
+            type="button"
+            onClick={reset}
+            className="btn-outline h-9 px-4"
+            data-tour="settings-reset"
+          >
             Reset defaults
           </button>
         }
       />
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="panel">
+        <section className="panel" data-tour="settings-slippage">
           <div className="panel-header">
             <h2 className="text-sm font-semibold">Slippage tolerance</h2>
             <span className="mono text-xs text-[var(--muted)]">
@@ -68,7 +74,7 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        <section className="panel">
+        <section className="panel" data-tour="settings-auction">
           <div className="panel-header">
             <h2 className="text-sm font-semibold">Auction duration</h2>
             <span className="mono text-xs text-[var(--muted)]">
@@ -97,7 +103,7 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        <section className="panel">
+        <section className="panel" data-tour="settings-network">
           <div className="panel-header">
             <h2 className="text-sm font-semibold">Network</h2>
           </div>
@@ -121,7 +127,7 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        <section className="panel">
+        <section className="panel" data-tour="settings-api">
           <div className="panel-header">
             <h2 className="text-sm font-semibold">Intent API</h2>
           </div>
@@ -144,12 +150,13 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        <section className="panel lg:col-span-2">
+        <section className="panel lg:col-span-2" data-tour="settings-expert">
           <div className="flex items-center justify-between gap-4 px-5 py-4">
             <div>
-              <h2 className="text-sm font-semibold">Expert mode</h2>
+              <h2 className="text-sm font-semibold">Expert mode (demo only)</h2>
               <p className="mt-1 text-sm text-[var(--muted)]">
-                Skip wallet signing and open auctions with a demo signature (testnet API only).
+                Demo only — skips wallet signing and opens auctions with signature
+                &quot;demo&quot; (testnet API with DEMO_MODE). Not for production or E2E proofs.
               </p>
             </div>
             <button
@@ -170,7 +177,7 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        <section className="panel lg:col-span-2">
+        <section className="panel lg:col-span-2" data-tour="settings-guide">
           <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
             <div>
               <h2 className="text-sm font-semibold">Getting started guide</h2>

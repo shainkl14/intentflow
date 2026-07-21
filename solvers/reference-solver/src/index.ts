@@ -1,7 +1,16 @@
-import "dotenv/config";
+import dotenv from "dotenv";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+dotenv.config({
+  path: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../.env"),
+});
+dotenv.config();
+
 import { createServer } from "node:http";
 import { Keypair } from "@stellar/stellar-sdk";
 import { IntentClient } from "@stellar-intent/sdk";
+import { settleIntentFill } from "@stellar-intent/settlement";
 import {
   stroopsToDecimal,
   type AuctionState,
@@ -13,19 +22,21 @@ const API_URL = process.env.INTENT_API_URL ?? "http://localhost:8787";
 const HEALTH_PORT = Number(process.env.PORT ?? 0);
 const POLL_MS = Number(process.env.SOLVER_POLL_MS ?? 1500);
 const SOLVER_ID = process.env.SOLVER_ID ?? "reference-solver-1";
-/** Improve quoted out by 0.5% so this solver wins OFA demos. */
 const IMPROVE_BPS = Number(process.env.SOLVER_IMPROVE_BPS ?? 50);
+const SETTLE_ENABLED = process.env.SOLVER_SETTLE !== "false";
+const E2E_MODE = process.env.E2E_MODE === "true";
+const REACTOR_ID = process.env.REACTOR_ID ?? "";
 
 const client = new IntentClient({ baseUrl: API_URL });
 
-/** Persist ephemeral demo key across restarts when SOLVER_SECRET_KEY is unset. */
 function resolveSolverSecret(): string {
   if (process.env.SOLVER_SECRET_KEY) return process.env.SOLVER_SECRET_KEY;
-  // Deterministic demo key so restarts keep the same solver identity.
+  if (E2E_MODE) {
+    throw new Error("E2E_MODE requires SOLVER_SECRET_KEY");
+  }
   const seed = createHash("sha256")
     .update(`stellar-intent-demo-solver:${SOLVER_ID}`)
     .digest();
-  // Ed25519 seed is 32 bytes → Keypair.fromRawEd25519Seed
   const kp = Keypair.fromRawEd25519Seed(seed);
   console.log(
     JSON.stringify({
@@ -40,6 +51,7 @@ function resolveSolverSecret(): string {
 }
 
 const SOLVER_SECRET = resolveSolverSecret();
+const settled = new Set<string>();
 
 function signBid(bid: Omit<SolverBid, "signature">, secret: string): SolverBid {
   const kp = Keypair.fromSecret(secret);
@@ -65,7 +77,6 @@ async function bidOnAuction(auction: AuctionState): Promise<void> {
   const tokenIn = intent.token_in.code ?? intent.token_in.id;
   const tokenOut = intent.token_out.code ?? intent.token_out.id;
 
-  // Re-quote the same pair to build a competitive route.
   const quote = await client.quote({
     token_in: tokenIn.includes("USDC") || tokenIn === "USDC" ? "USDC" : "XLM",
     token_out: tokenOut.includes("XLM") || tokenOut === "XLM" ? "XLM" : "USDC",
@@ -107,30 +118,86 @@ async function bidOnAuction(auction: AuctionState): Promise<void> {
     JSON.stringify({
       ts: new Date().toISOString(),
       scope: "solver",
+      stage: "bid",
       message: "bid_submitted",
       intent_hash: auction.intent_hash,
       amount_out: amountOut.toString(),
       amount_out_human: stroopsToDecimal(amountOut),
       execution_env: bid.execution_env,
-      bids_total: (auction.bids.length ?? 0) + 1,
     }),
   );
 }
 
-async function pollOpenAuctions(): Promise<void> {
-  const { auctions } = await client.listAuctions("open");
-  if (auctions.length === 0) {
+async function settleClosedAuction(auction: AuctionState): Promise<void> {
+  if (!SETTLE_ENABLED) return;
+  if (auction.status !== "closed") return;
+  if (!auction.winner || auction.winner.solver_id !== SOLVER_ID) return;
+  if (settled.has(auction.intent_hash)) return;
+
+  const userSecret = process.env.USER_SECRET_KEY;
+  if (!userSecret) {
     console.log(
       JSON.stringify({
-        ts: new Date().toISOString(),
         scope: "solver",
-        message: "no_open_auctions",
+        stage: "settle_skip",
+        intent_hash: auction.intent_hash,
+        reason: "USER_SECRET_KEY not set (required for automated settle)",
       }),
     );
     return;
   }
 
-  for (const auction of auctions) {
+  settled.add(auction.intent_hash);
+  console.log(
+    JSON.stringify({
+      scope: "solver",
+      stage: "settle_start",
+      intent_hash: auction.intent_hash,
+      reactor_id: REACTOR_ID || null,
+    }),
+  );
+
+  const result = await settleIntentFill({
+    signedIntent: auction.signed_intent,
+    amountOut: auction.winner.amount_out,
+    intentHashHex: auction.intent_hash,
+    userSecret,
+    solverSecret: SOLVER_SECRET,
+    reactorId: REACTOR_ID,
+  });
+
+  if (!result.ok || !result.tx_hash) {
+    console.error(
+      JSON.stringify({
+        scope: "solver",
+        stage: "settle_failed",
+        intent_hash: auction.intent_hash,
+        error: result.error,
+      }),
+    );
+    await client.reportFail(auction.intent_hash, result.error ?? "settle_failed");
+    return;
+  }
+
+  await client.reportFill(auction.intent_hash, {
+    tx_hash: result.tx_hash,
+    amount_out: result.amount_out ?? auction.winner.amount_out,
+  });
+
+  console.log(
+    JSON.stringify({
+      scope: "solver",
+      stage: "filled",
+      intent_hash: auction.intent_hash,
+      tx_hash: result.tx_hash,
+      dry_run: result.dry_run ?? false,
+    }),
+  );
+}
+
+async function poll(): Promise<void> {
+  const { auctions: open } = await client.listAuctions("open");
+  for (const auction of open) {
     try {
       await bidOnAuction(auction);
     } catch (e) {
@@ -144,6 +211,22 @@ async function pollOpenAuctions(): Promise<void> {
       );
     }
   }
+
+  const { auctions: closed } = await client.listAuctions("closed");
+  for (const auction of closed) {
+    try {
+      await settleClosedAuction(auction);
+    } catch (e) {
+      console.error(
+        JSON.stringify({
+          scope: "solver",
+          message: "settle_failed",
+          intent_hash: auction.intent_hash,
+          error: String(e),
+        }),
+      );
+    }
+  }
 }
 
 async function waitForApi(retries = 30, delayMs = 1000): Promise<void> {
@@ -151,7 +234,12 @@ async function waitForApi(retries = 30, delayMs = 1000): Promise<void> {
     try {
       const health = await client.health();
       console.log(
-        JSON.stringify({ scope: "solver", message: "health", attempt: i, ...health }),
+        JSON.stringify({
+          scope: "solver",
+          message: "health",
+          attempt: i,
+          ...health,
+        }),
       );
       return;
     } catch (e) {
@@ -178,6 +266,8 @@ async function main() {
       api: API_URL,
       solver_id: SOLVER_ID,
       poll_ms: POLL_MS,
+      settle_enabled: SETTLE_ENABLED,
+      e2e_mode: E2E_MODE,
     }),
   );
 
@@ -187,7 +277,11 @@ async function main() {
     createServer((_req, res) => {
       res.writeHead(200, { "content-type": "application/json" });
       res.end(
-        JSON.stringify({ ok: true, service: "reference-solver", solver_id: SOLVER_ID }),
+        JSON.stringify({
+          ok: true,
+          service: "reference-solver",
+          solver_id: SOLVER_ID,
+        }),
       );
     }).listen(HEALTH_PORT, () => {
       console.log(
@@ -200,9 +294,8 @@ async function main() {
     });
   }
 
-  // Immediate first poll, then interval (keep process alive).
   const tick = () =>
-    pollOpenAuctions().catch((e) =>
+    poll().catch((e) =>
       console.error(JSON.stringify({ scope: "solver", error: String(e) })),
     );
   await tick();

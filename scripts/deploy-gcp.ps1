@@ -26,36 +26,34 @@ Write-Host "Project: $Project"
 Write-Host "Region:  $Region"
 
 # Ensure Artifact Registry repo exists
-$repoExists = $false
-try {
-  gcloud artifacts repositories describe $Repo --location=$Region 2>$null | Out-Null
-  if ($LASTEXITCODE -eq 0) { $repoExists = $true }
-} catch {
-  $repoExists = $false
-}
+$prevEa = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+& gcloud artifacts repositories describe $Repo --location=$Region 2>$null | Out-Null
+$repoExists = ($LASTEXITCODE -eq 0)
+$ErrorActionPreference = $prevEa
 
 if (-not $repoExists) {
   Write-Host "Creating Artifact Registry repo: $Repo"
-  gcloud artifacts repositories create $Repo `
+  Invoke-Gcloud artifacts repositories create $Repo `
     --repository-format=docker `
     --location=$Region `
     --description="IntentFlow containers"
 }
 
-gcloud auth configure-docker "$Region-docker.pkg.dev" --quiet
+Invoke-Gcloud auth configure-docker "$Region-docker.pkg.dev" --quiet
 
 $Root = Split-Path $PSScriptRoot -Parent
 Push-Location $Root
 
 try {
   Write-Host "`n=== Building Intent API ==="
-  gcloud builds submit `
-    --tag "$Registry/${ApiService}:latest" `
-    --file Dockerfile.api.prod `
+  Invoke-Gcloud builds submit `
+    --config cloudbuild.api.yaml `
+    --substitutions "_IMAGE=$Registry/${ApiService}:latest" `
     .
 
   Write-Host "`n=== Deploying Intent API ==="
-  gcloud run deploy $ApiService `
+  Invoke-Gcloud run deploy $ApiService `
     --image "$Registry/${ApiService}:latest" `
     --region $Region `
     --platform managed `
@@ -67,17 +65,21 @@ try {
     --timeout 300 `
     --set-env-vars "STELLAR_NETWORK=testnet,DEMO_MODE=true,INDEXER_POLL_MS=30000"
 
+  $prevEa = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
   $ApiUrl = (gcloud run services describe $ApiService --region $Region --format="value(status.url)").Trim()
+  $ErrorActionPreference = $prevEa
+  if (-not $ApiUrl) { throw "Could not resolve Intent API URL after deploy" }
   Write-Host "Intent API URL: $ApiUrl"
 
   Write-Host "`n=== Building reference solver ==="
-  gcloud builds submit `
-    --tag "$Registry/${SolverService}:latest" `
-    --file Dockerfile.solver.prod `
+  Invoke-Gcloud builds submit `
+    --config cloudbuild.solver.yaml `
+    --substitutions "_IMAGE=$Registry/${SolverService}:latest" `
     .
 
   Write-Host "`n=== Deploying reference solver ==="
-  gcloud run deploy $SolverService `
+  Invoke-Gcloud run deploy $SolverService `
     --image "$Registry/${SolverService}:latest" `
     --region $Region `
     --platform managed `
@@ -85,7 +87,7 @@ try {
     --port 8080 `
     --min-instances 1 `
     --max-instances 1 `
-    --memory 256Mi `
+    --memory 512Mi `
     --no-cpu-throttling `
     --timeout 300 `
     --set-env-vars "INTENT_API_URL=$ApiUrl,STELLAR_NETWORK=testnet,SOLVER_POLL_MS=1500,SOLVER_ID=reference-solver-1"

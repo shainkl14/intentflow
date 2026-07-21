@@ -93,9 +93,19 @@ export class OrderFlowAuction {
     return auction;
   }
 
-  markFilled(intentHash: string): void {
+  markFilled(intentHash: string, meta?: { tx_hash?: string; amount_out?: string }): void {
     const auction = this.auctions.get(intentHash);
-    if (auction) auction.status = "filled";
+    if (!auction) return;
+    auction.status = "filled";
+    if (meta?.tx_hash) auction.tx_hash = meta.tx_hash;
+    if (meta?.amount_out) auction.fill_amount_out = meta.amount_out;
+  }
+
+  markFailed(intentHash: string, reason?: string): void {
+    const auction = this.auctions.get(intentHash);
+    if (!auction) return;
+    auction.status = "failed";
+    if (reason) auction.fail_reason = reason;
   }
 
   getAuction(intentHash: string): AuctionState | undefined {

@@ -1,16 +1,16 @@
 import type { ReactNode } from "react";
 import { SettingsProvider } from "@/lib/settings";
 import { AppShell } from "@/components/AppShell";
-import { OnboardingProvider } from "@/components/onboarding/OnboardingProvider";
+import { TourProvider } from "@/components/tour/TourProvider";
 
 export const dynamic = "force-dynamic";
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
     <SettingsProvider>
-      <OnboardingProvider>
+      <TourProvider>
         <AppShell>{children}</AppShell>
-      </OnboardingProvider>
+      </TourProvider>
     </SettingsProvider>
   );
 }

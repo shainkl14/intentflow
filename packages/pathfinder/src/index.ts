@@ -176,6 +176,8 @@ export class Pathfinder {
         amount_in: req.amount_in,
         amount_out: sdexRoute.estimated_amount_out,
         latency_ms: 0,
+        source: "horizon",
+        executable: true,
       });
     }
 
@@ -203,17 +205,27 @@ export class Pathfinder {
         amount_in: horizonOut.toString(),
         amount_out: req.amount_in,
         latency_ms: 0,
+        source: "horizon",
+        executable: true,
       });
     }
 
     const sorobanRoute = findBestPath(graph, tokenIn, tokenOut, amountIn, "soroban");
     if (sorobanRoute) {
+      const syntheticHop = sorobanRoute.hops.some(
+        (h) =>
+          h.pool_or_path.startsWith("soroswap:") ||
+          h.pool_or_path.startsWith("phoenix:") ||
+          h.pool_or_path.startsWith("aqua:"),
+      );
       results.push({
         mode: "soroban_only",
         route: sorobanRoute,
         amount_in: req.amount_in,
         amount_out: sorobanRoute.estimated_amount_out,
         latency_ms: 0,
+        source: syntheticHop ? "synthetic" : "local_graph",
+        executable: !syntheticHop,
       });
     }
 
@@ -222,9 +234,12 @@ export class Pathfinder {
       results.push(soroswapQuote);
     }
 
-    const best = [...results].sort(
-      (a, b) => Number(BigInt(b.amount_out) - BigInt(a.amount_out)),
-    )[0];
+    const best = [...results].sort((a, b) => {
+      // Prefer executable quotes when amounts are close
+      const outDiff = BigInt(b.amount_out) - BigInt(a.amount_out);
+      if (outDiff !== 0n) return outDiff > 0n ? 1 : -1;
+      return (b.executable ? 1 : 0) - (a.executable ? 1 : 0);
+    })[0];
 
     if (best) {
       results.push({
@@ -297,6 +312,8 @@ export class Pathfinder {
         amount_in: req.amount_in,
         amount_out: amountOut,
         latency_ms: Date.now() - start,
+        source: "soroswap_api",
+        executable: true,
       };
     } catch {
       return null;

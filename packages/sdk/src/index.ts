@@ -95,14 +95,83 @@ export class IntentClient {
   async markFilled(intentHash: string): Promise<{ status: string }> {
     const res = await fetch(`${this.baseUrl}/api/v1/intents/${intentHash}/fill`, {
       method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
     });
     return this.json<{ status: string }>(res);
+  }
+
+  async reportFill(
+    intentHash: string,
+    body: { tx_hash: string; amount_out?: string },
+  ): Promise<{ status: string; tx_hash?: string }> {
+    const res = await fetch(`${this.baseUrl}/api/v1/intents/${intentHash}/fill`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return this.json(res);
+  }
+
+  async reportFail(
+    intentHash: string,
+    reason: string,
+  ): Promise<{ status: string }> {
+    const res = await fetch(`${this.baseUrl}/api/v1/intents/${intentHash}/fail`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason }),
+    });
+    return this.json(res);
   }
 
   async getInventory(): Promise<{
     positions: Array<{ asset_id: string; balance: string; reserved: string }>;
   }> {
     const res = await fetch(`${this.baseUrl}/api/v1/inventory`);
+    return this.json(res);
+  }
+
+  async demoStatus(): Promise<{
+    live_demo: boolean;
+    reactor_id: string | null;
+    token_in: string | null;
+    token_out: string | null;
+    demo_user: string | null;
+    demo_solver: string | null;
+    settle_ready: boolean;
+    network: string;
+    explorer_base: string;
+  }> {
+    const res = await fetch(`${this.baseUrl}/api/v1/demo/status`);
+    return this.json(res);
+  }
+
+  async demoSettle(intentHash: string): Promise<{
+    status: string;
+    tx_hash?: string;
+    amount_out?: string;
+    dry_run?: boolean;
+    explorer?: string;
+    reactor_id?: string;
+    invocations?: Array<{
+      step: number;
+      contract: string;
+      method: string;
+      args: Record<string, unknown>;
+      status: string;
+    }>;
+    auction?: AuctionState;
+    error?: string;
+  }> {
+    const res = await fetch(
+      `${this.baseUrl}/api/v1/intents/${intentHash}/demo-settle`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      },
+    );
     return this.json(res);
   }
 }

@@ -1,0 +1,51 @@
+name: E2E Testnet
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * *"
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Start API + solver
+        env:
+          DEMO_MODE: "false"
+          ALLOW_SYNTHETIC_LIQUIDITY: "true"
+          SETTLE_DRY_RUN: "true"
+          SKIP_RPC_CONFIRM: "true"
+          PORT: "8787"
+          USER_SECRET_KEY: ${{ secrets.USER_SECRET_KEY }}
+          SOLVER_SECRET_KEY: ${{ secrets.SOLVER_SECRET_KEY }}
+          REACTOR_ID: ${{ secrets.REACTOR_ID }}
+          SOROSWAP_API_KEY: ${{ secrets.SOROSWAP_API_KEY }}
+        run: |
+          if [ -z "$USER_SECRET_KEY" ] || [ -z "$SOLVER_SECRET_KEY" ]; then
+            echo "Secrets not configured — skipping E2E"
+            exit 0
+          fi
+          npm run start -w @stellar-intent/intent-api &
+          INTENT_API_URL=http://127.0.0.1:8787 E2E_MODE=true \
+            npm run start -w @stellar-intent/reference-solver &
+          for i in $(seq 1 40); do
+            curl -sf http://127.0.0.1:8787/health && break
+            sleep 1
+          done
+      - name: Run E2E
+        env:
+          INTENT_API_URL: http://127.0.0.1:8787
+          DEMO_MODE: "false"
+          SETTLE_DRY_RUN: "true"
+          USER_SECRET_KEY: ${{ secrets.USER_SECRET_KEY }}
+          SOLVER_SECRET_KEY: ${{ secrets.SOLVER_SECRET_KEY }}
+          REACTOR_ID: ${{ secrets.REACTOR_ID }}
+          E2E_SKIP_IF_UNCONFIGURED: "1"
+        run: npm run test:e2e:testnet

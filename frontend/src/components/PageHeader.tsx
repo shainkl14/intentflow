@@ -5,11 +5,21 @@ interface PageHeaderProps {
   title: string;
   description?: string;
   actions?: ReactNode;
+  tourId?: string;
 }
 
-export function PageHeader({ eyebrow, title, description, actions }: PageHeaderProps) {
+export function PageHeader({
+  eyebrow,
+  title,
+  description,
+  actions,
+  tourId,
+}: PageHeaderProps) {
   return (
-    <header className="mb-8 flex flex-col gap-4 border-b border-[var(--line)] pb-6 sm:flex-row sm:items-end sm:justify-between">
+    <header
+      className="mb-8 flex flex-col gap-4 border-b border-[var(--line)] pb-6 sm:flex-row sm:items-end sm:justify-between"
+      data-tour={tourId}
+    >
       <div className="min-w-0 max-w-2xl">
         {eyebrow && (
           <p className="text-[0.7rem] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">

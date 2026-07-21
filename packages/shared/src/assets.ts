@@ -12,6 +12,15 @@ export const MAINNET_ASSETS = {
   USDC_ISSUER: "GA5ZSEJYB37JRC5AVABIQKCNSV6TR2NBHRY4VW4HOXK4NDT5MYQU64FF",
 } as const;
 
+/** Dual representation so SDEX (classic) and Soroban (SAC) share a corridor. */
+export interface CorridorAsset {
+  symbol: "XLM" | "USDC";
+  /** Preferred for Soroban / reactor settlement */
+  contract: AssetRef;
+  /** Preferred for Horizon SDEX / path payments */
+  classic: AssetRef;
+}
+
 export function nativeAsset(): AssetRef {
   return { type: "native", id: "native:XLM" };
 }
@@ -34,20 +43,95 @@ export function contractAsset(contractId: string, symbol = "TOKEN"): AssetRef {
   };
 }
 
+export function getCorridorAssets(network: StellarNetwork): {
+  xlm: CorridorAsset;
+  usdc: CorridorAsset;
+} {
+  if (network === "mainnet") {
+    const xlmClassic = nativeAsset();
+    // Mainnet XLM SAC is the native SAC wrapping; use native for both until configured.
+    return {
+      xlm: {
+        symbol: "XLM",
+        classic: xlmClassic,
+        contract: xlmClassic,
+      },
+      usdc: {
+        symbol: "USDC",
+        classic: classicAsset("USDC", MAINNET_ASSETS.USDC_ISSUER),
+        contract: classicAsset("USDC", MAINNET_ASSETS.USDC_ISSUER),
+      },
+    };
+  }
+  return {
+    xlm: {
+      symbol: "XLM",
+      classic: nativeAsset(),
+      contract: contractAsset(TESTNET_ASSETS.XLM_SAC, "XLM"),
+    },
+    usdc: {
+      symbol: "USDC",
+      classic: classicAsset("USDC", TESTNET_ASSETS.USDC_ISSUER),
+      contract: contractAsset(TESTNET_ASSETS.USDC_SAC, "USDC"),
+    },
+  };
+}
+
+/**
+ * Default assets for intents / Soroban settlement (SAC on testnet).
+ * Use getCorridorAssets().*.classic for Horizon SDEX.
+ */
 export function getDefaultAssets(network: StellarNetwork): {
   xlm: AssetRef;
   usdc: AssetRef;
 } {
-  if (network === "mainnet") {
-    return {
-      xlm: nativeAsset(),
-      usdc: classicAsset("USDC", MAINNET_ASSETS.USDC_ISSUER),
-    };
-  }
+  const c = getCorridorAssets(network);
   return {
-    xlm: contractAsset(TESTNET_ASSETS.XLM_SAC, "XLM"),
-    usdc: contractAsset(TESTNET_ASSETS.USDC_SAC, "USDC"),
+    xlm: c.xlm.contract,
+    usdc: c.usdc.contract,
   };
+}
+
+/** Resolve symbol → contract AssetRef (Soroban path). */
+export function resolveAsset(
+  symbol: string,
+  network: StellarNetwork,
+  prefer: "contract" | "classic" = "contract",
+): AssetRef {
+  const c = getCorridorAssets(network);
+  const key = symbol.toUpperCase() === "USDC" ? "usdc" : "xlm";
+  return prefer === "classic" ? c[key].classic : c[key].contract;
+}
+
+/** Map any corridor ref to its classic twin for Horizon. */
+export function toClassicAsset(asset: AssetRef, network: StellarNetwork): AssetRef {
+  const c = getCorridorAssets(network);
+  if (asset.type === "native" || asset.id === "native:XLM") return c.xlm.classic;
+  if (asset.code === "XLM" || asset.contract_id === TESTNET_ASSETS.XLM_SAC) {
+    return c.xlm.classic;
+  }
+  if (
+    asset.code === "USDC" ||
+    asset.contract_id === TESTNET_ASSETS.USDC_SAC ||
+    asset.id.includes(TESTNET_ASSETS.USDC_ISSUER)
+  ) {
+    return c.usdc.classic;
+  }
+  if (asset.type === "classic") return asset;
+  throw new Error(`No classic twin for ${asset.id}`);
+}
+
+/** Map any corridor ref to its SAC/contract twin for Soroban. */
+export function toContractAsset(asset: AssetRef, network: StellarNetwork): AssetRef {
+  const c = getCorridorAssets(network);
+  if (asset.code === "XLM" || asset.type === "native" || asset.id === "native:XLM") {
+    return c.xlm.contract;
+  }
+  if (asset.code === "USDC" || asset.id.includes("USDC")) {
+    return c.usdc.contract;
+  }
+  if (asset.type === "contract") return asset;
+  throw new Error(`No contract twin for ${asset.id}`);
 }
 
 export function assetToHorizonParams(asset: AssetRef): Record<string, string> {

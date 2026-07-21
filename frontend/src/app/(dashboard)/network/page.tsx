@@ -53,14 +53,23 @@ export default function NetworkPage() {
         eyebrow="System"
         title="Network"
         description="Intent API status and Stellar endpoints used by this workspace."
+        tourId="network-header"
         actions={
-          <button type="button" onClick={() => void ping()} className="btn-outline h-9 px-4">
+          <button
+            type="button"
+            onClick={() => void ping()}
+            className="btn-outline h-9 px-4"
+            data-tour="network-ping"
+          >
             {checking ? "Pinging…" : "Ping"}
           </button>
         }
       />
 
-      <div className="mb-6 panel flex items-center gap-4 px-5 py-5">
+      <div
+        className="mb-6 panel flex items-center gap-4 px-5 py-5"
+        data-tour="network-health"
+      >
         <span
           className={`h-2.5 w-2.5 shrink-0 rounded-full ${
             online ? "bg-[var(--success)]" : "bg-[var(--danger)]"
@@ -78,7 +87,7 @@ export default function NetworkPage() {
         </div>
       </div>
 
-      <div className="panel overflow-hidden">
+      <div className="panel overflow-hidden" data-tour="network-table">
         <table className="w-full text-left text-sm">
           <tbody className="divide-y divide-[var(--line)]">
             {rows.map(([label, val]) => (

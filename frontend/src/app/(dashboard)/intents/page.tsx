@@ -75,12 +75,14 @@ export default function IntentsPage() {
         eyebrow="Trade"
         title="Intents"
         description="Live Order Flow Auctions from the Intent API, plus your local history."
+        tourId="intents-header"
         actions={
           <>
             <button
               type="button"
               onClick={() => void refreshLive()}
               className="btn-outline h-9 px-4"
+              data-tour="intents-refresh"
             >
               Refresh
             </button>
@@ -100,7 +102,7 @@ export default function IntentsPage() {
       )}
 
       <div className="space-y-8">
-        <section>
+        <section data-tour="intents-live">
           <div className="mb-3 flex items-baseline justify-between">
             <h2 className="text-sm font-semibold text-[var(--ink)]">Live auctions</h2>
             <span className="mono text-xs text-[var(--muted)]">{live.length}</span>
@@ -167,7 +169,7 @@ export default function IntentsPage() {
           </div>
         </section>
 
-        <section>
+        <section data-tour="intents-history">
           <div className="mb-3 flex items-baseline justify-between">
             <h2 className="text-sm font-semibold text-[var(--ink)]">Local history</h2>
             <span className="mono text-xs text-[var(--muted)]">{records.length}</span>

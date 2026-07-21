@@ -10,30 +10,37 @@ interface NavItem {
   href: string;
   label: string;
   icon: ReactNode;
+  tour: string;
 }
 
 interface NavGroup {
   label: string;
+  tour: string;
   items: NavItem[];
 }
 
 const NAV: NavGroup[] = [
   {
     label: "Trade",
+    tour: "nav-trade",
     items: [
-      { href: "/swap", label: "Swap", icon: <IconSwap /> },
-      { href: "/intents", label: "Intents", icon: <IconAuction /> },
+      { href: "/swap", label: "Swap", icon: <IconSwap />, tour: "nav-swap" },
+      { href: "/intents", label: "Intents", icon: <IconAuction />, tour: "nav-intents" },
     ],
   },
   {
     label: "Capital",
-    items: [{ href: "/inventory", label: "Inventory", icon: <IconInventory /> }],
+    tour: "nav-capital",
+    items: [
+      { href: "/inventory", label: "Inventory", icon: <IconInventory />, tour: "nav-inventory" },
+    ],
   },
   {
     label: "System",
+    tour: "nav-system",
     items: [
-      { href: "/network", label: "Network", icon: <IconNetwork /> },
-      { href: "/settings", label: "Settings", icon: <IconSettings /> },
+      { href: "/network", label: "Network", icon: <IconNetwork />, tour: "nav-network" },
+      { href: "/settings", label: "Settings", icon: <IconSettings />, tour: "nav-settings" },
     ],
   },
 ];
@@ -55,10 +62,17 @@ export function AppShell({ children }: { children: ReactNode }) {
           className="sticky top-0 hidden h-screen shrink-0 flex-col border-r border-[var(--line)] bg-[var(--bg-elevated)] md:flex"
           style={{ width: "var(--sidebar-w)" }}
         >
-          <div className="flex h-[var(--topbar-h)] items-center border-b border-[var(--line)] px-5">
-            <Link href="/" className="group flex items-baseline gap-2">
+          <div
+            className="flex h-[var(--topbar-h)] shrink-0 items-center border-b border-[var(--line)]"
+            style={{ paddingInline: "var(--sidebar-pad)" }}
+          >
+            <Link
+              href="/"
+              className="group flex min-w-0 items-baseline gap-2"
+              data-tour="shell-brand"
+            >
               <span
-                className="text-[1.05rem] font-semibold tracking-tight text-[var(--ink)]"
+                className="truncate text-[1.05rem] font-semibold tracking-tight text-[var(--ink)]"
                 style={{ fontFamily: "var(--font-display)" }}
               >
                 Stellar Intent
@@ -66,22 +80,21 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
           </div>
 
-          <nav className="flex flex-1 flex-col gap-6 overflow-y-auto px-3 py-5">
+          <nav className="sidebar-nav flex flex-1 flex-col gap-5 overflow-y-auto py-4 [scrollbar-gutter:stable]">
             {NAV.map((group) => (
-              <div key={group.label}>
-                <p className="mb-1.5 px-3 text-[0.65rem] font-bold uppercase tracking-[0.12em] text-[var(--muted)]">
-                  {group.label}
-                </p>
-                <div className="flex flex-col gap-0.5">
+              <div key={group.label} data-tour={group.tour}>
+                <p className="sidebar-section-label">{group.label}</p>
+                <div className="flex flex-col">
                   {group.items.map((item) => (
                     <Link
                       key={item.href}
                       href={item.href}
                       className="nav-item"
                       data-active={pathname === item.href}
+                      data-tour={item.tour}
                     >
-                      <span className="opacity-80">{item.icon}</span>
-                      {item.label}
+                      <span className="nav-item-icon">{item.icon}</span>
+                      <span className="truncate">{item.label}</span>
                     </Link>
                   ))}
                 </div>
@@ -89,7 +102,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             ))}
           </nav>
 
-          <div className="border-t border-[var(--line)] px-4 py-4">
+          <div
+            className="shrink-0 border-t border-[var(--line)] py-4"
+            style={{ paddingInline: "var(--sidebar-pad)" }}
+            data-tour="shell-status"
+          >
             <div className="flex items-center justify-between gap-2">
               <div>
                 <p className="text-[0.65rem] font-bold uppercase tracking-[0.1em] text-[var(--muted)]">
@@ -114,12 +131,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="flex min-w-0 flex-1 flex-col">
           <header
             className="sticky top-0 z-40 flex h-[var(--topbar-h)] items-center justify-between gap-4 border-b border-[var(--line)] bg-[var(--bg-elevated)]/90 px-4 backdrop-blur-md md:px-8"
+            data-tour="shell-header"
           >
             <div className="flex min-w-0 items-center gap-3">
               <Link
                 href="/"
                 className="font-semibold tracking-tight text-[var(--ink)] md:hidden"
                 style={{ fontFamily: "var(--font-display)" }}
+                data-tour="shell-brand"
               >
                 Intent
               </Link>
@@ -131,17 +150,34 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </span>
               </div>
             </div>
-            <WalletButton />
+            <div className="flex items-center gap-2">
+              <div
+                className="max-w-[9rem] truncate text-right text-[0.65rem] text-[var(--muted)] md:hidden"
+                data-tour="shell-status"
+              >
+                <span className="font-semibold capitalize text-[var(--ink)]">{settings.network}</span>
+                <span className="mono block truncate">
+                  {settings.apiUrl.replace(/^https?:\/\//, "")}
+                </span>
+              </div>
+              <div data-tour="shell-wallet">
+                <WalletButton />
+              </div>
+            </div>
           </header>
 
           {/* Mobile nav */}
-          <nav className="flex gap-1 overflow-x-auto border-b border-[var(--line)] bg-[var(--bg-elevated)] px-2 py-2 md:hidden">
+          <nav
+            className="flex gap-1 overflow-x-auto border-b border-[var(--line)] bg-[var(--bg-elevated)] px-2 py-2 md:hidden"
+            data-tour="nav-trade"
+          >
             {FLAT.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
                 className="nav-item whitespace-nowrap px-3 py-1.5 text-sm"
                 data-active={pathname === item.href}
+                data-tour={item.tour}
               >
                 {item.label}
               </Link>

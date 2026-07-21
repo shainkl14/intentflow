@@ -7,7 +7,26 @@
     <link rel="stylesheet" href="sidepanel.css" />
   </head>
   <body>
-    <div class="shell">
+    <div id="onboard" class="onboard" hidden>
+      <div class="onboard-inner">
+        <div class="logo-slot" aria-hidden="true">
+          <img id="logo-img" src="icons/logo.png" alt="" hidden />
+          <span id="logo-fallback" class="logo-fallback">IF</span>
+        </div>
+        <p class="onboard-kicker" id="onboard-kicker">IntentFlow</p>
+        <h2 id="onboard-title">Intent-centric swaps on Stellar</h2>
+        <p id="onboard-body" class="onboard-body">
+          Sign what you want. Let solvers compete on how to fill it — across SDEX, Soroban, and hybrid routes.
+        </p>
+        <div id="onboard-dots" class="onboard-dots" hidden></div>
+        <div class="onboard-actions">
+          <button type="button" id="onboard-back" class="btn ghost" hidden>Back</button>
+          <button type="button" id="onboard-next" class="btn primary">Get started</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="app" class="shell" hidden>
       <header class="header">
         <div class="brand">
           <span class="mark">IF</span>
@@ -51,7 +70,7 @@
       </section>
 
       <footer class="foot">
-        <button type="button" id="mark-done" class="ghost">Mark all complete</button>
+        <button type="button" id="replay-tour" class="ghost">Replay intro</button>
       </footer>
     </div>
     <script src="sidepanel.js"></script>

@@ -31,12 +31,23 @@ export interface RoutePlan {
   inventory_required: boolean;
 }
 
+export type QuoteSource =
+  | "horizon"
+  | "soroswap_api"
+  | "rpc_sim"
+  | "synthetic"
+  | "local_graph";
+
 export interface QuoteResult {
   mode: "sdex_only" | "soroban_only" | "best_combined";
   route: RoutePlan;
   amount_in: string;
   amount_out: string;
   latency_ms: number;
+  /** Where the quote price came from */
+  source?: QuoteSource;
+  /** False for synthetic/demo liquidity that cannot settle on-chain */
+  executable?: boolean;
 }
 
 export interface SwapIntent {
@@ -84,9 +95,12 @@ export interface AuctionState {
   signed_intent: SignedIntent;
   bids: SolverBid[];
   winner: SolverBid | null;
-  status: "open" | "closed" | "filled" | "expired";
+  status: "open" | "closed" | "filled" | "expired" | "failed";
   opened_at: number;
   closes_at: number;
+  tx_hash?: string;
+  fill_amount_out?: string;
+  fail_reason?: string;
 }
 
 /** Canonical quote response from POST /api/v1/quote */

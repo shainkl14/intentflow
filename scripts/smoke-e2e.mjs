@@ -1,6 +1,9 @@
 /**
- * End-to-end smoke: quote → open OFA → solver bid → close → print shapes.
- * Requires Intent API on :8787 and (preferably) reference-solver running.
+ * Off-chain smoke: quote → open OFA → solver bid → close.
+ * Requires Intent API on :8787 and (preferably) reference-solver.
+ *
+ * SMOKE_REQUIRE_SOLVER=1 → exit 1 if no winner (CI fail-proof).
+ * Default without winner → exit 2 (local soft fail).
  */
 import { Keypair } from "@stellar/stellar-sdk";
 import {
@@ -12,6 +15,10 @@ import {
 
 const BASE = process.env.INTENT_API_URL ?? "http://127.0.0.1:8787";
 const AUCTION_SEC = Number(process.env.SMOKE_AUCTION_SEC ?? 4);
+const REQUIRE_SOLVER = process.env.SMOKE_REQUIRE_SOLVER === "1";
+const REQUIRE_EXECUTABLE =
+  process.env.SMOKE_REQUIRE_EXECUTABLE === "1" ||
+  process.env.ALLOW_SYNTHETIC_LIQUIDITY === "false";
 
 function log(label, data) {
   console.log(`\n=== ${label} ===`);
@@ -22,10 +29,21 @@ async function wait(ms) {
   await new Promise((r) => setTimeout(r, ms));
 }
 
-async function main() {
-  const health = await fetch(`${BASE}/health`).then((r) => r.json());
-  log("GET /health", health);
+function assert(condition, message) {
+  if (!condition) throw new Error(`ASSERT: ${message}`);
+}
 
+async function assertHealth() {
+  const health = await fetch(`${BASE}/health`).then(async (r) => {
+    assert(r.ok, `health HTTP ${r.status}`);
+    return r.json();
+  });
+  assert(health.ok === true, "health.ok !== true");
+  log("assertHealth", health);
+  return health;
+}
+
+async function assertQuote() {
   const quote = await fetch(`${BASE}/api/v1/quote`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -39,29 +57,43 @@ async function main() {
     if (!r.ok) throw new Error(JSON.stringify(body));
     return body;
   });
-  log("POST /api/v1/quote (frontend model)", {
+
+  assert(
+    quote.best || (quote.quotes?.length ?? 0) > 0,
+    "No quotes returned — cannot open auction",
+  );
+
+  if (REQUIRE_EXECUTABLE) {
+    const executable = (quote.quotes ?? []).filter(
+      (q) => q.executable === true && q.source && q.source !== "synthetic",
+    );
+    assert(
+      executable.length > 0 ||
+        (quote.best?.executable === true && quote.best?.source !== "synthetic"),
+      "No executable non-synthetic quotes (set SOROSWAP_API_KEY or live RPC)",
+    );
+  }
+
+  log("assertQuote", {
     latency_ms: quote.latency_ms,
     amount_in: quote.amount_in,
     amount_in_human: quote.amount_in_human,
-    token_in: quote.token_in,
-    token_out: quote.token_out,
     best_mode: quote.best?.mode,
     best_amount_out: quote.best?.amount_out,
-    best_amount_out_human: quote.best
-      ? stroopsToDecimal(BigInt(quote.best.amount_out))
-      : null,
+    best_source: quote.best?.source,
+    best_executable: quote.best?.executable,
     quote_modes: (quote.quotes ?? []).map((q) => ({
       mode: q.mode,
       amount_out: q.amount_out,
+      source: q.source,
+      executable: q.executable,
       env: q.route?.execution_env,
-      hops: q.route?.hops?.length,
     })),
   });
+  return quote;
+}
 
-  if (!quote.best && !(quote.quotes?.length > 0)) {
-    throw new Error("No quotes returned — cannot open auction");
-  }
-
+async function assertAuctionOpen(quote) {
   const best = quote.best ?? quote.quotes[0];
   const kp = Keypair.random();
   const { xlm, usdc } = getDefaultAssets("testnet");
@@ -90,51 +122,39 @@ async function main() {
     if (!r.ok) throw new Error(JSON.stringify(body));
     return body;
   });
-  log("POST /api/v1/intents → auction opened", {
+
+  assert(opened.auction?.status === "open", "auction not open");
+  assert(opened.auction.intent_hash === intent_hash, "intent_hash mismatch");
+  log("assertAuctionOpen", {
     intent_hash: opened.auction.intent_hash,
     status: opened.auction.status,
-    opens: opened.auction.opened_at,
     closes: opened.auction.closes_at,
-    duration_sec: opened.auction.closes_at - opened.auction.opened_at,
-    bids: opened.auction.bids.length,
   });
+  return { intent_hash, kp, opened };
+}
 
-  // Wait for reference solver to bid.
+async function assertBid(intent_hash) {
   const waitMs = (AUCTION_SEC + 1) * 1000;
   console.log(`\nWaiting ${waitMs}ms for solver bids…`);
   let ticks = 0;
+  let auction = null;
   const end = Date.now() + waitMs;
   while (Date.now() < end) {
     await wait(800);
-    const { auctions } = await fetch(`${BASE}/api/v1/auctions?status=open`).then((r) =>
-      r.json(),
+    const { auctions } = await fetch(`${BASE}/api/v1/auctions?status=open`).then(
+      (r) => r.json(),
     );
-    const a = auctions.find((x) => x.intent_hash === intent_hash);
+    auction = auctions.find((x) => x.intent_hash === intent_hash) ?? null;
     ticks += 1;
     console.log(
-      `  tick ${ticks}: bids=${a?.bids?.length ?? 0} status=${a?.status ?? "missing"}`,
+      `  tick ${ticks}: bids=${auction?.bids?.length ?? 0} status=${auction?.status ?? "missing"}`,
     );
-    if ((a?.bids?.length ?? 0) > 0) break;
+    if ((auction?.bids?.length ?? 0) > 0) break;
   }
+  return auction;
+}
 
-  const listed = await fetch(`${BASE}/api/v1/auctions`).then((r) => r.json());
-  log("GET /api/v1/auctions", {
-    count: listed.count,
-    open: listed.auctions.filter((a) => a.status === "open").length,
-    sample: listed.auctions[0]
-      ? {
-          intent_hash: listed.auctions[0].intent_hash,
-          status: listed.auctions[0].status,
-          bids: listed.auctions[0].bids.map((b) => ({
-            solver_id: b.solver_id,
-            amount_out: b.amount_out,
-            amount_out_human: stroopsToDecimal(BigInt(b.amount_out)),
-            execution_env: b.execution_env,
-          })),
-        }
-      : null,
-  });
-
+async function assertWinner(intent_hash) {
   const closed = await fetch(`${BASE}/api/v1/intents/${intent_hash}/close`, {
     method: "POST",
   }).then(async (r) => {
@@ -142,7 +162,8 @@ async function main() {
     if (!r.ok) throw new Error(JSON.stringify(body));
     return body;
   });
-  log("POST /api/v1/intents/:hash/close (frontend model)", {
+
+  log("assertWinner", {
     status: closed.auction.status,
     bids: closed.auction.bids.length,
     winner: closed.auction.winner
@@ -157,17 +178,41 @@ async function main() {
       : null,
   });
 
+  if (!closed.auction.winner) {
+    const msg =
+      "No winner — start reference solver (`npm run dev:solver`) and re-run.";
+    if (REQUIRE_SOLVER) {
+      throw new Error(msg);
+    }
+    console.error(`\n⚠ ${msg}`);
+    process.exitCode = 2;
+    return closed;
+  }
+
+  assert(
+    closed.auction.status === "closed" || closed.auction.status === "filled",
+    `unexpected status ${closed.auction.status}`,
+  );
+  console.log("\n✓ Smoke OK — winner selected.");
+  return closed;
+}
+
+async function main() {
+  await assertHealth();
+  const quote = await assertQuote();
+  const { intent_hash } = await assertAuctionOpen(quote);
+  await assertBid(intent_hash);
+
+  const listed = await fetch(`${BASE}/api/v1/auctions`).then((r) => r.json());
+  log("GET /api/v1/auctions", {
+    count: listed.count,
+    open: listed.auctions.filter((a) => a.status === "open").length,
+  });
+
+  await assertWinner(intent_hash);
+
   const inventory = await fetch(`${BASE}/api/v1/inventory`).then((r) => r.json());
   log("GET /api/v1/inventory", inventory);
-
-  if (!closed.auction.winner) {
-    console.error(
-      "\n⚠ No winner — start reference solver (`npm run dev:solver`) and re-run.",
-    );
-    process.exitCode = 2;
-  } else {
-    console.log("\n✓ Smoke OK — winner selected.");
-  }
 }
 
 main().catch((e) => {

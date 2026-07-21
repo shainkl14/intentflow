@@ -1,5 +1,29 @@
 const STORAGE_KEY = "intentflow_ext_state";
 const APP_BASE = "http://127.0.0.1:3001";
+const APP_OPEN = `${APP_BASE}/swap?onboard=1`;
+
+const TOUR = [
+  {
+    kicker: "IntentFlow",
+    title: "Intent-centric swaps on Stellar",
+    body: "Sign what you want. Let solvers compete on how to fill it — across SDEX, Soroban, and hybrid routes.",
+  },
+  {
+    kicker: "What it is",
+    title: "Intents, not orders",
+    body: "You declare the outcome — assets and amount. Pathfinder compares routes; an order-flow auction lets solvers bid on the fill.",
+  },
+  {
+    kicker: "How it works",
+    title: "Quote → Sign → Auction → Settle",
+    body: "Connect a wallet on Testnet, request quotes, sign a canonical intent, then watch solvers compete and settlement land.",
+  },
+  {
+    kicker: "You're ready",
+    title: "Track fills on Intents",
+    body: "Use Swap to open an auction, Intents for live status, and Settings for expert mode when you want a faster demo.",
+  },
+];
 
 const STEPS = [
   {
@@ -27,9 +51,19 @@ const LINKS = [
   { title: "Settings", sub: "Config", path: "/settings" },
 ];
 
+let tourIndex = -1;
+let appWired = false;
+
 async function getState() {
   const data = await chrome.storage.local.get(STORAGE_KEY);
-  return data[STORAGE_KEY] ?? { onboarded: false, completedSteps: [], contractId: "" };
+  return (
+    data[STORAGE_KEY] ?? {
+      tourComplete: false,
+      onboarded: false,
+      completedSteps: [],
+      contractId: "",
+    }
+  );
 }
 
 async function setState(partial) {
@@ -45,6 +79,110 @@ function pingHealth() {
       if (chrome.runtime.lastError || !res) return resolve({ status: "offline" });
       resolve(res);
     });
+  });
+}
+
+function tryLogo() {
+  const img = document.getElementById("logo-img");
+  const fallback = document.getElementById("logo-fallback");
+  img.hidden = false;
+  img.addEventListener(
+    "error",
+    () => {
+      img.hidden = true;
+      fallback.hidden = false;
+    },
+    { once: true },
+  );
+  img.addEventListener(
+    "load",
+    () => {
+      fallback.hidden = true;
+    },
+    { once: true },
+  );
+}
+
+function showOnboard() {
+  document.getElementById("onboard").hidden = false;
+  document.getElementById("app").hidden = true;
+  renderTour();
+}
+
+function showApp() {
+  document.getElementById("onboard").hidden = true;
+  document.getElementById("app").hidden = false;
+  if (!appWired) {
+    wireApp();
+    appWired = true;
+  }
+}
+
+function renderTour() {
+  const root = document.getElementById("onboard");
+  const kicker = document.getElementById("onboard-kicker");
+  const title = document.getElementById("onboard-title");
+  const body = document.getElementById("onboard-body");
+  const dots = document.getElementById("onboard-dots");
+  const back = document.getElementById("onboard-back");
+  const next = document.getElementById("onboard-next");
+
+  root.classList.remove("slide-enter");
+  void root.offsetWidth;
+  root.classList.add("slide-enter");
+
+  if (tourIndex < 0) {
+    const welcome = TOUR[0];
+    kicker.textContent = welcome.kicker;
+    title.textContent = welcome.title;
+    body.textContent = welcome.body;
+    dots.hidden = true;
+    back.hidden = true;
+    next.textContent = "Get started";
+    return;
+  }
+
+  const slide = TOUR[tourIndex];
+  kicker.textContent = slide.kicker;
+  title.textContent = slide.title;
+  body.textContent = slide.body;
+  const slideIndexes = TOUR.map((_, i) => i).filter((i) => i > 0);
+  dots.hidden = false;
+  dots.innerHTML = slideIndexes
+    .map((i) => `<span class="${i === tourIndex ? "active" : ""}"></span>`)
+    .join("");
+  back.hidden = false;
+  next.textContent = tourIndex === TOUR.length - 1 ? "Done" : "Next";
+}
+
+async function finishTour() {
+  await setState({ tourComplete: true, onboarded: true });
+  chrome.tabs.create({ url: APP_OPEN });
+  showApp();
+}
+
+function wireOnboard() {
+  document.getElementById("onboard-next").addEventListener("click", async () => {
+    if (tourIndex < 0) {
+      tourIndex = 1;
+      renderTour();
+      return;
+    }
+    if (tourIndex >= TOUR.length - 1) {
+      await finishTour();
+      return;
+    }
+    tourIndex += 1;
+    renderTour();
+  });
+
+  document.getElementById("onboard-back").addEventListener("click", () => {
+    if (tourIndex <= 1) {
+      tourIndex = -1;
+    } else {
+      tourIndex -= 1;
+    }
+    renderTour();
   });
 }
 
@@ -81,10 +219,7 @@ function renderSteps(state) {
       const set = new Set(state.completedSteps);
       set.has(index) ? set.delete(index) : set.add(index);
       const completedSteps = [...set].sort((a, b) => a - b);
-      const next = await setState({
-        completedSteps,
-        onboarded: completedSteps.length === STEPS.length,
-      });
+      const next = await setState({ completedSteps });
       renderSteps(next);
       renderProgress(next);
     });
@@ -120,17 +255,17 @@ async function refreshHealth(spin) {
   renderHealth(await pingHealth());
 }
 
-(async () => {
+function wireApp() {
   renderLinks();
 
-  const state = await getState();
-  renderSteps(state);
-  renderProgress(state);
-
-  const input = document.getElementById("contract-id");
-  input.value = state.contractId || "";
+  getState().then((state) => {
+    renderSteps(state);
+    renderProgress(state);
+    document.getElementById("contract-id").value = state.contractId || "";
+  });
 
   document.getElementById("save-contract").addEventListener("click", async () => {
+    const input = document.getElementById("contract-id");
     await setState({ contractId: input.value.trim() });
     const hint = document.getElementById("contract-hint");
     hint.textContent = "Saved ✓";
@@ -141,14 +276,25 @@ async function refreshHealth(spin) {
     }, 1500);
   });
 
-  document.getElementById("mark-done").addEventListener("click", async () => {
-    const next = await setState({ onboarded: true, completedSteps: STEPS.map((_, i) => i) });
-    renderSteps(next);
-    renderProgress(next);
+  document.getElementById("refresh").addEventListener("click", () => refreshHealth(true));
+  document.getElementById("replay-tour").addEventListener("click", async () => {
+    await setState({ tourComplete: false });
+    tourIndex = -1;
+    showOnboard();
   });
 
-  document.getElementById("refresh").addEventListener("click", () => refreshHealth(true));
-
-  await refreshHealth(false);
+  void refreshHealth(false);
   setInterval(() => refreshHealth(false), 15000);
+}
+
+(async () => {
+  tryLogo();
+  wireOnboard();
+  const state = await getState();
+  if (state.tourComplete) {
+    showApp();
+  } else {
+    tourIndex = -1;
+    showOnboard();
+  }
 })();

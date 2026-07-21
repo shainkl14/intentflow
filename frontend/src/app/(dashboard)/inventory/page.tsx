@@ -56,8 +56,14 @@ export default function InventoryPage() {
         eyebrow="Capital"
         title="Inventory"
         description="Seeded hybrid-route inventory tracked by the Intent API — used when solvers need warehouse capital."
+        tourId="inventory-header"
         actions={
-          <button type="button" onClick={() => void load()} className="btn-outline h-9 px-4">
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="btn-outline h-9 px-4"
+            data-tour="inventory-refresh"
+          >
             Refresh
           </button>
         }
@@ -69,53 +75,55 @@ export default function InventoryPage() {
         </div>
       )}
 
-      {loading ? (
-        <div className="panel px-5 py-16 text-center text-sm text-[var(--muted)]">
-          Loading inventory…
-        </div>
-      ) : positions.length === 0 && !error ? (
-        <div className="panel px-5 py-16 text-center text-sm text-[var(--muted)]">
-          No positions reported.
-        </div>
-      ) : (
-        <div className="panel overflow-hidden">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-[var(--line)] bg-[var(--bg)] text-[0.7rem] font-bold uppercase tracking-[0.08em] text-[var(--muted)]">
-                <th className="px-5 py-3 font-bold">Asset</th>
-                <th className="px-5 py-3 font-bold">Balance</th>
-                <th className="px-5 py-3 font-bold">Reserved</th>
-                <th className="px-5 py-3 font-bold">Available</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--line)]">
-              {positions.map((p) => {
-                let avail = "—";
-                try {
-                  avail = stroopsToDecimal(BigInt(p.balance) - BigInt(p.reserved));
-                } catch {
-                  /* keep dash */
-                }
-                return (
-                  <tr key={p.asset_id} className="hover:bg-[var(--bg)]/60">
-                    <td className="px-5 py-4">
-                      <p className="font-semibold text-[var(--ink)]">{shortAsset(p.asset_id)}</p>
-                      <p className="mono mt-0.5 max-w-[16rem] truncate text-[0.65rem] text-[var(--muted)]">
-                        {p.asset_id}
-                      </p>
-                    </td>
-                    <td className="mono px-5 py-4 font-medium">{fmt(p.balance)}</td>
-                    <td className="mono px-5 py-4 text-[var(--muted)]">{fmt(p.reserved)}</td>
-                    <td className="mono px-5 py-4 font-semibold text-[var(--accent)]">
-                      {avail}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <div data-tour="inventory-table">
+        {loading ? (
+          <div className="panel px-5 py-16 text-center text-sm text-[var(--muted)]">
+            Loading inventory…
+          </div>
+        ) : positions.length === 0 && !error ? (
+          <div className="panel px-5 py-16 text-center text-sm text-[var(--muted)]">
+            No positions reported.
+          </div>
+        ) : (
+          <div className="panel overflow-hidden">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-[var(--line)] bg-[var(--bg)] text-[0.7rem] font-bold uppercase tracking-[0.08em] text-[var(--muted)]">
+                  <th className="px-5 py-3 font-bold">Asset</th>
+                  <th className="px-5 py-3 font-bold">Balance</th>
+                  <th className="px-5 py-3 font-bold">Reserved</th>
+                  <th className="px-5 py-3 font-bold">Available</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--line)]">
+                {positions.map((p) => {
+                  let avail = "—";
+                  try {
+                    avail = stroopsToDecimal(BigInt(p.balance) - BigInt(p.reserved));
+                  } catch {
+                    /* keep dash */
+                  }
+                  return (
+                    <tr key={p.asset_id} className="hover:bg-[var(--bg)]/60">
+                      <td className="px-5 py-4">
+                        <p className="font-semibold text-[var(--ink)]">{shortAsset(p.asset_id)}</p>
+                        <p className="mono mt-0.5 max-w-[16rem] truncate text-[0.65rem] text-[var(--muted)]">
+                          {p.asset_id}
+                        </p>
+                      </td>
+                      <td className="mono px-5 py-4 font-medium">{fmt(p.balance)}</td>
+                      <td className="mono px-5 py-4 text-[var(--muted)]">{fmt(p.reserved)}</td>
+                      <td className="mono px-5 py-4 font-semibold text-[var(--accent)]">
+                        {avail}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

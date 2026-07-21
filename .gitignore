@@ -19,6 +19,8 @@ out/
 .env
 .env.*
 !.env.example
+.demo-state.json
+.env.demo
 
 # Logs
 *.log

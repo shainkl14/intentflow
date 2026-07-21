@@ -1,6 +1,7 @@
 import { Horizon } from "@stellar/stellar-sdk";
 import {
   assetToStellarSdk,
+  getCorridorAssets,
   getDefaultAssets,
   getNetworkConfig,
   type AssetRef,
@@ -12,11 +13,19 @@ import {
 export interface IndexerOptions {
   network?: StellarNetwork;
   pollMs?: number;
+  /** When true (default), include synthetic Soroban pool edges for demos. */
+  allowSynthetic?: boolean;
+}
+
+function allowSyntheticLiquidity(explicit?: boolean): boolean {
+  if (explicit !== undefined) return explicit;
+  return process.env.ALLOW_SYNTHETIC_LIQUIDITY !== "false";
 }
 
 export class LiquidityIndexer {
   private horizon: Horizon.Server;
   private network: StellarNetwork;
+  private allowSynthetic: boolean;
   private graph: LiquidityGraph = {
     assets: new Set(),
     edges: [],
@@ -26,6 +35,7 @@ export class LiquidityIndexer {
 
   constructor(opts: IndexerOptions = {}) {
     this.network = opts.network ?? getNetworkConfig().network;
+    this.allowSynthetic = allowSyntheticLiquidity(opts.allowSynthetic);
     const cfg = getNetworkConfig(this.network);
     this.horizon = new Horizon.Server(cfg.horizonUrl);
     if (opts.pollMs) {
@@ -49,19 +59,27 @@ export class LiquidityIndexer {
   async sync(): Promise<LiquidityGraph> {
     const edges: LiquidityEdge[] = [];
     const assets = new Set<string>();
+    const corridor = getCorridorAssets(this.network);
     const { xlm, usdc } = getDefaultAssets(this.network);
 
     assets.add(xlm.id);
     assets.add(usdc.id);
+    assets.add(corridor.xlm.classic.id);
+    assets.add(corridor.usdc.classic.id);
 
-    const sdexEdges = await this.fetchSdexEdges(xlm, usdc);
+    // SDEX uses classic twins so Horizon order books work for the corridor.
+    const sdexEdges = await this.fetchSdexEdges(
+      corridor.xlm.classic,
+      corridor.usdc.classic,
+    );
     edges.push(...sdexEdges);
 
     const poolEdges = await this.fetchProtocolPoolEdges();
     edges.push(...poolEdges);
 
-    const sorobanEdges = this.getSorobanPoolEdges();
-    edges.push(...sorobanEdges);
+    if (this.allowSynthetic) {
+      edges.push(...this.getSorobanPoolEdges());
+    }
 
     for (const e of edges) {
       assets.add(e.token_a);
@@ -151,7 +169,7 @@ export class LiquidityIndexer {
     return asset;
   }
 
-  /** Synthetic Soroban pool edges — reserves updated via Soroswap API in pathfinder */
+  /** Synthetic Soroban pool edges — disabled when ALLOW_SYNTHETIC_LIQUIDITY=false */
   private getSorobanPoolEdges(): LiquidityEdge[] {
     const { xlm, usdc } = getDefaultAssets(this.network);
     return [

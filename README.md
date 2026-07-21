@@ -1,3 +1,5 @@
+
+
 # IntentFlow
 
 **Intent-centric swap routing across Stellar's fragmented liquidity.**
@@ -15,6 +17,7 @@ IntentFlow addresses this with:
 3. **Intent API** — signed swap intents + Order Flow Auction (OFA) for solver competition
 4. **IntentReactor** — Soroban contract validating intents via composable auth
 5. **Reference solver** — fills atomic Soroban routes; warehouses inventory for hybrid routes
+
 
 ### Protocol constraint
 
@@ -66,6 +69,8 @@ flowchart TB
   Reactor --> SAC
 ```
 
+
+
 ### Request lifecycle
 
 ```
@@ -80,23 +85,28 @@ Quote → Sign Intent → OFA Auction → Solver Bid → Fill → Settlement
 
 ### Execution environments
 
-| Route type | Atomic? | Mechanism |
-|------------|---------|-----------|
-| SDEX-only | Yes | Single classic tx with path payment |
-| Soroban-only | Yes | Single invoke via router / reactor |
-| SDEX + Soroban | No | Solver inventory or sequential txs |
+
+| Route type     | Atomic? | Mechanism                           |
+| -------------- | ------- | ----------------------------------- |
+| SDEX-only      | Yes     | Single classic tx with path payment |
+| Soroban-only   | Yes     | Single invoke via router / reactor  |
+| SDEX + Soroban | No      | Solver inventory or sequential txs  |
+
 
 ### Components
 
-| Component | Path | Responsibility |
-|-----------|------|----------------|
-| **Indexer** | `packages/indexer/` | Horizon + Soroban liquidity sync |
-| **Pathfinder** | `packages/pathfinder/` | Route search and quote generation |
-| **Intent API** | `packages/intent-api/` | REST API: quotes, intents, OFA |
-| **SDK** | `packages/sdk/` | TypeScript client for integrators |
-| **IntentReactor** | `contracts/reactor/` | Soroban intent settlement via composable auth |
-| **Reference solver** | `solvers/reference-solver/` | Demo solver for OFA loop and Soroban fills |
-| **Frontend** | `frontend/` | Quote comparison and intent signing UI |
+
+| Component            | Path                        | Responsibility                                |
+| -------------------- | --------------------------- | --------------------------------------------- |
+| **Indexer**          | `packages/indexer/`         | Horizon + Soroban liquidity sync              |
+| **Pathfinder**       | `packages/pathfinder/`      | Route search and quote generation             |
+| **Settlement**       | `packages/settlement/`      | IntentReactor fill submit (or dry-run)        |
+| **Intent API**       | `packages/intent-api/`      | REST API: quotes, intents, OFA                |
+| **SDK**              | `packages/sdk/`             | TypeScript client for integrators             |
+| **IntentReactor**    | `contracts/reactor/`        | Soroban intent settlement via composable auth |
+| **Reference solver** | `solvers/reference-solver/` | OFA bids + settle + report fill               |
+| **Frontend**         | `frontend/`                 | Quote comparison and intent signing UI        |
+
 
 ---
 
@@ -125,54 +135,70 @@ After deploy, set the contract ID in `.env` and `NEXT_PUBLIC_REACTOR_ID` in the 
 
 ### Reference assets (testnet)
 
-| Asset | Contract / Issuer ID |
-|-------|----------------------|
-| XLM (SAC) | `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC` |
-| USDC (SAC) | `CBBHRKEP5M3NUDRISGLJKGHDHX3DA2CN2AZBQY6WLVUJ7VNLGSKBDUCM` |
+
+| Asset                 | Contract / Issuer ID                                       |
+| --------------------- | ---------------------------------------------------------- |
+| XLM (SAC)             | `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC` |
+| USDC (SAC)            | `CBBHRKEP5M3NUDRISGLJKGHDHX3DA2CN2AZBQY6WLVUJ7VNLGSKBDUCM` |
 | USDC (classic issuer) | `GA5ZSEJYB37JRC5AVABIQKCNSV6TR2NBHRY4VW4HOXK4NDT5MYQU64FF` |
+
 
 ### External venue contracts (testnet)
 
-| Venue | Reference |
-|-------|-----------|
+
+| Venue    | Reference                                                                                                    |
+| -------- | ------------------------------------------------------------------------------------------------------------ |
 | Soroswap | [testnet.contracts.json](https://raw.githubusercontent.com/soroswap/core/main/public/testnet.contracts.json) |
-| Phoenix | Factory `CB4SVAWJA6TSRNOJZ7W2AWFW46D5VR4ZMFZKDIKXEINZCZEGZCJZCKMI` |
+| Phoenix  | Factory `CB4SVAWJA6TSRNOJZ7W2AWFW46D5VR4ZMFZKDIKXEINZCZEGZCJZCKMI`                                           |
+
 
 ### Network
 
-| Setting | Value |
-|---------|-------|
-| Network | `testnet` |
+
+| Setting     | Value                                 |
+| ----------- | ------------------------------------- |
+| Network     | `testnet`                             |
 | Soroban RPC | `https://soroban-testnet.stellar.org` |
-| Horizon | `https://horizon-testnet.stellar.org` |
-| Passphrase | `Test SDF Network ; September 2015` |
-| Intent API | `http://localhost:8787` |
-| Frontend | `http://localhost:3001` |
+| Horizon     | `https://horizon-testnet.stellar.org` |
+| Passphrase  | `Test SDF Network ; September 2015`   |
+| Intent API  | `http://localhost:8787`               |
+| Frontend    | `http://localhost:3001`               |
+
 
 ---
 
-## Quick start
+## Quick start — live demo (recommended)
 
 ```bash
-# Install dependencies
 npm install
+npm run contract:build
+npm run demo:bootstrap          # deploy reactor + write .env (once)
+npm run demo:fund               # mint DEMOIN/DEMOOUT inventory
+npm run build
+npm run dev                     # API :8787 + solver + frontend :3001
+```
 
-# Local: API (:8787) + reference solver + frontend (:3001)
-npm run dev
+Open http://localhost:3001/swap
 
+1. **Get quotes** — Pathfinder shows SDEX / Soroban / best  
+2. **Sign · OFA · Settle on-chain** — opens auction, solver bids, then invokes `IntentReactor.fill` on testnet  
+3. Watch the **Live demo process** timeline + **Soroban invocations** panel  
+4. Click the tx link on [StellarExpert](https://stellar.expert)
+
+Reactor (testnet): `CDM7NXQ7I6TWZBFBO7RELBW3NGWTL62DB5PL4WSKXNAX3RS2ZDXC4UVJ`
+
+```bash
 # Or individually
 npm run dev:api
 npm run dev:solver
 npm run dev:frontend
 
-# Docker (dev images)
-docker compose up
-
-# Verify OFA loop against a live API (+ solver)
+# Verify OFA loop / on-chain settle
 npm run smoke
+npm run demo:settle-smoke
 ```
 
-Frontend defaults to `http://localhost:8787`. Enable **Expert mode** in Settings to skip wallet signing (testnet demo signatures). Auction duration from Settings is honored; the UI waits for solver bids before closing.
+Frontend Live Demo mode is on when `NEXT_PUBLIC_LIVE_DEMO=true` (set by bootstrap). Expert mode skips wallet signing for the presenter path.
 
 ### Build the reactor contract
 
@@ -184,15 +210,17 @@ npm run contract:build
 
 Copy `.env.example` to `.env`:
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `STELLAR_NETWORK` | `testnet` | Network selection |
-| `DEMO_MODE` | `true` | Skip sig check for `signature: "demo"` on testnet |
-| `PORT` | `8787` | Intent API listen port |
-| `INTENT_API_URL` | `http://localhost:8787` | Solver → API endpoint |
-| `SOLVER_ID` | `reference-solver-1` | Reference solver identity |
-| `SOROSWAP_API_KEY` | — | Optional Soroswap quote API key |
-| `NEXT_PUBLIC_INTENT_API_URL` | `http://localhost:8787` | Frontend → API endpoint |
+
+| Variable                     | Default                 | Description                                       |
+| ---------------------------- | ----------------------- | ------------------------------------------------- |
+| `STELLAR_NETWORK`            | `testnet`               | Network selection                                 |
+| `DEMO_MODE`                  | `true`                  | Skip sig check for `signature: "demo"` on testnet |
+| `PORT`                       | `8787`                  | Intent API listen port                            |
+| `INTENT_API_URL`             | `http://localhost:8787` | Solver → API endpoint                             |
+| `SOLVER_ID`                  | `reference-solver-1`    | Reference solver identity                         |
+| `SOROSWAP_API_KEY`           | —                       | Optional Soroswap quote API key                   |
+| `NEXT_PUBLIC_INTENT_API_URL` | `http://localhost:8787` | Frontend → API endpoint                           |
+
 
 ---
 
@@ -202,13 +230,15 @@ Copy `.env.example` to `.env`:
 stellar-intent-solver/
 ├── docs/                    # Feasibility, intent spec, routing model, liquidity inventory
 ├── packages/
-│   ├── shared/              # Types, asset registry, constants
+│   ├── shared/              # Types, asset registry, dual-map, constants
 │   ├── indexer/             # Horizon + Soroban liquidity sync
 │   ├── pathfinder/          # Route search and quote generation
+│   ├── settlement/          # IntentReactor fill submit + dry-run
 │   ├── intent-api/          # REST API: quotes, intents, OFA
 │   └── sdk/                 # TypeScript client for integrators
 ├── contracts/reactor/       # IntentReactor Soroban contract
 ├── solvers/reference-solver/
+├── scripts/                 # smoke, e2e-settle, reactor-health, deploy-reactor
 └── frontend/                # Quote comparison UI
 ```
 
@@ -216,11 +246,26 @@ stellar-intent-solver/
 
 ## Phased roadmap
 
-| Phase | Status | Deliverable |
-|-------|--------|-------------|
-| 1 | In progress | Quote beating SDEX-only and single-AMM; documented execution plan |
-| 2 | Planned | User signs intent once; solver fills; quote latency under 500ms |
-| 3 | Planned | OFA auction with hybrid inventory module; testnet reactor deploy |
+
+| Phase | Status      | Deliverable                                                       |
+| ----- | ----------- | ----------------------------------------------------------------- |
+| 1     | Done (test) | Quotes with `source`/`executable`; SDEX classic dual-map; CI+smoke |
+| 2     | In progress | Sign intent; solver settle via IntentReactor; `test:e2e:testnet`  |
+| 3     | Deferred    | Hybrid inventory, multi-solver — see [docs/PHASE3.md](docs/PHASE3.md) |
+
+
+### Test commands
+
+```bash
+npm test                 # unit + integration
+npm run test:contract    # IntentReactor cargo tests
+npm run smoke            # off-chain quote→OFA→close (API+solver up)
+SMOKE_REQUIRE_SOLVER=1 npm run smoke
+npm run test:e2e:testnet # full settle (requires funded keys + REACTOR_ID or SETTLE_DRY_RUN)
+npm run reactor:health   # probe deployed reactor
+```
+
+
 
 ---
 

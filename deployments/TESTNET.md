@@ -2,7 +2,14 @@
 
 ## IntentReactor
 
-> **Not yet deployed.** After deploying, record the contract ID here.
+> Deploy with `scripts/deploy-reactor.sh`, then record the contract ID below.
+
+```bash
+export ADMIN_SECRET=S...
+bash scripts/deploy-reactor.sh
+```
+
+Or manually:
 
 ```bash
 cd contracts
@@ -15,9 +22,57 @@ stellar contract deploy \
 
 | Contract | Contract ID |
 |----------|-------------|
-| IntentReactor | _pending deploy_ |
+| IntentReactor | `CDM7NXQ7I6TWZBFBO7RELBW3NGWTL62DB5PL4WSKXNAX3RS2ZDXC4UVJ` |
 
-Post-deploy, call `init(admin, token_in, token_out)` with testnet SAC addresses below.
+**Live demo tokens (mintable):**
+
+| Asset | Contract ID |
+|-------|-------------|
+| DEMOIN | `CAGIOB4HFKRF2IT574CRFEO4RRAEYV5WPDUHRIKW2EV2G6FGNTGVBFWU` |
+| DEMOOUT | `CA7NI3I5XPVLWWQNCPG5J4SJ7DR4ONHCDSKJ55CMHAJBLHHMMW75V7Z3` |
+
+Bootstrap / refresh:
+
+```bash
+npm run contract:build
+node scripts/bootstrap-demo.mjs    # deploy + write .env (skips if state exists)
+node scripts/fund-demo-inventory.mjs
+npm run build && npm run dev
+```
+
+Then open http://localhost:3001/swap — Live Demo banner → Get quotes → **Sign · OFA · Settle on-chain**.
+
+
+Post-deploy, call `init(admin, token_in, token_out)` with testnet SAC addresses below (XLM SAC → USDC SAC corridor).
+
+Set in `.env`:
+
+```
+REACTOR_ID=C...
+NEXT_PUBLIC_REACTOR_ID=C...
+```
+
+Verify:
+
+```bash
+REACTOR_ID=C... npm run reactor:health
+```
+
+### Funded roles checklist (E2E)
+
+| Role | Env var | Needs |
+|------|---------|--------|
+| Admin | `ADMIN_SECRET` | Deploy + init |
+| User | `USER_SECRET_KEY` | Funded with `token_in` (XLM SAC) + friendbot XLM |
+| Solver | `SOLVER_SECRET_KEY` | Funded with `token_out` (USDC SAC) + friendbot XLM for fees |
+
+```bash
+# Friendbot
+curl "https://friendbot.stellar.org?addr=$USER_PUBLIC"
+curl "https://friendbot.stellar.org?addr=$SOLVER_PUBLIC"
+```
+
+Then mint/transfer SAC balances as needed for the corridor size under test.
 
 ### Emergency reserve (50 XLM fallback)
 
@@ -43,40 +98,20 @@ export BENEFICIARY_ADDRESS=G...
 bash scripts/redeem-emergency.sh
 ```
 
-Or invoke directly:
-
-```bash
-stellar contract invoke --id "$REACTOR_ID" --source "$ADMIN_SECRET" --network testnet \
-  -- configure_emergency_reserve \
-  --admin "$ADMIN_ADDRESS" \
-  --beneficiary "$BENEFICIARY_ADDRESS" \
-  --token "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
-
-stellar contract invoke --id "$REACTOR_ID" --source "$BENEFICIARY_SECRET" --network testnet \
-  -- redeem_emergency_reserve \
-  --beneficiary "$BENEFICIARY_ADDRESS"
-```
-
 ## Reference assets
 
-| Asset | Contract / Issuer ID |
-|-------|----------------------|
-| XLM (SAC) | `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC` |
-| USDC (SAC) | `CBBHRKEP5M3NUDRISGLJKGHDHX3DA2CN2AZBQY6WLVUJ7VNLGSKBDUCM` |
-| USDC (classic issuer) | `GA5ZSEJYB37JRC5AVABIQKCNSV6TR2NBHRY4VW4HOXK4NDT5MYQU64FF` |
+| Asset | ID |
+|-------|-----|
+| XLM SAC | `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC` |
+| USDC SAC | `CBBHRKEP5M3NUDRISGLJKGHDHX3DA2CN2AZBQY6WLVUJ7VNLGSKBDUCM` |
+| USDC classic issuer | `GA5ZSEJYB37JRC5AVABIQKCNSV6TR2NBHRY4VW4HOXK4NDT5MYQU64FF` |
 
-## External venues
+## E2E dry-run (no deploy)
 
-| Venue | Testnet reference |
-|-------|-------------------|
-| Soroswap | [testnet.contracts.json](https://raw.githubusercontent.com/soroswap/core/main/public/testnet.contracts.json) |
-| Phoenix factory | `CB4SVAWJA6TSRNOJZ7W2AWFW46D5VR4ZMFZKDIKXEINZCZEGZCJZCKMI` |
+```bash
+SETTLE_DRY_RUN=true DEMO_MODE=false \
+  USER_SECRET_KEY=S... SOLVER_SECRET_KEY=S... \
+  npm run test:e2e:testnet
+```
 
-## Network
-
-| Setting | Value |
-|---------|-------|
-| Soroban RPC | `https://soroban-testnet.stellar.org` |
-| Horizon | `https://horizon-testnet.stellar.org` |
-| Passphrase | `Test SDF Network ; September 2015` |
-| Explorer | [stellar.expert testnet](https://stellar.expert/explorer/testnet) |
+Proves the full API loop including `markFilled` without on-chain submit.

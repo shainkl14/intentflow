@@ -1,16 +1,14 @@
 # IntentFlow Extension
 
-Standalone Chrome MV3 companion for IntentFlow. Fully isolated — no references to other projects.
+Standalone Chrome MV3 companion for IntentFlow.
 
 ## Features
 
-- Docked **side panel** (Chrome 114+): click the toolbar icon to toggle
-- Live Intent API health (`localhost:8787/health`) with dot, pill, and 15s auto-refresh
-- Wallet / quote / auction setup checklist with progress bar
-- Reactor contract ID stored in `chrome.storage.local`
-- Quick actions to Swap, Intents, Inventory, and Settings
-- Floating badge on the IntentFlow tab that opens the in-web onboarding wizard
-- Background health polling → toolbar badge when API is offline
+- Multi-step onboarding: **Get started → Next → Done** (opens Swap)
+- Docked **side panel** (Chrome 114+)
+- Live Intent API health (`localhost:8787/health`)
+- Setup checklist, reactor contract field, quick actions
+- Logo slot: drop `icons/logo.png` anytime (falls back to **IF**)
 
 ## Load unpacked
 
