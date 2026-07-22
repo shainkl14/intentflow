@@ -1,0 +1,16 @@
+FROM node:20-alpine
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+COPY packages ./packages
+
+RUN npm ci \
+  && npm run build -w @stellar-intent/shared \
+  && npm run build -w @stellar-intent/indexer \
+  && npm run build -w @stellar-intent/pathfinder \
+  && npm run build -w @stellar-intent/intent-api
+
+ENV NODE_ENV=production
+EXPOSE 8080
+
+CMD ["npm", "run", "start", "-w", "@stellar-intent/intent-api"]

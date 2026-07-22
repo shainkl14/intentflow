@@ -1,0 +1,11 @@
+node_modules
+**/node_modules
+frontend
+extension
+contracts
+.git
+.env
+.env.*
+*.md
+deployments
+scripts/smoke-e2e.mjs

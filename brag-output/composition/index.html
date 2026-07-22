@@ -1,0 +1,865 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>IntentFlow — Sign once. Best path wins.</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&family=Syne:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --bg-dark: #010101;
+        --bg-desk: #f3f1ec;
+        --bg-elevated: #faf9f6;
+        --surface: #ffffff;
+        --ink: #141816;
+        --ink-soft: #3d4540;
+        --muted: #5a615c;
+        --line: #ddd8ce;
+        --accent: #1f5a7a;
+        --accent-bright: #5a9fd4;
+        --accent-cta: #2c5c88;
+        --accent-soft: rgba(31, 90, 122, 0.1);
+        --success: #1f6b4a;
+        --danger: #a33b2b;
+        --font-display: "Syne", "Source Sans 3", sans-serif;
+        --font-body: "Source Sans 3", sans-serif;
+        --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        background: #000;
+        overflow: hidden;
+        font-family: var(--font-body);
+      }
+
+      #stage {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--bg-dark);
+      }
+
+      .scene {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+      }
+
+      .scene-dark {
+        background: radial-gradient(ellipse at 50% 35%, #0c1520 0%, var(--bg-dark) 65%);
+        color: #fff;
+      }
+
+      .scene-desk {
+        background:
+          linear-gradient(180deg, #ebe7df 0%, var(--bg-desk) 42%, #efece6 100%),
+          repeating-linear-gradient(
+            -12deg,
+            transparent,
+            transparent 11px,
+            rgba(20, 24, 22, 0.015) 11px,
+            rgba(20, 24, 22, 0.015) 12px
+          );
+        color: var(--ink);
+      }
+
+      .center-stack {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 80px;
+      }
+
+      .brand {
+        font-family: var(--font-display);
+        font-weight: 700;
+        letter-spacing: -0.05em;
+        line-height: 0.95;
+      }
+
+      .brand-xl {
+        font-size: 148px;
+      }
+
+      .brand-lg {
+        font-size: 96px;
+      }
+
+      .headline {
+        font-family: var(--font-display);
+        font-weight: 600;
+        font-size: 56px;
+        letter-spacing: -0.03em;
+        margin-top: 28px;
+        max-width: 16ch;
+        line-height: 1.15;
+      }
+
+      .tagline {
+        font-family: var(--font-display);
+        font-weight: 500;
+        font-size: 40px;
+        letter-spacing: -0.02em;
+        margin-top: 20px;
+        color: rgba(255, 255, 255, 0.82);
+      }
+
+      .glow {
+        position: absolute;
+        width: 720px;
+        height: 420px;
+        left: 50%;
+        top: 42%;
+        transform: translate(-50%, -50%);
+        background: radial-gradient(circle, rgba(44, 92, 136, 0.35) 0%, transparent 70%);
+        pointer-events: none;
+        filter: blur(8px);
+      }
+
+      .compare {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0;
+        padding: 120px 140px;
+        align-items: center;
+      }
+
+      .compare-col {
+        padding: 48px 56px;
+        border-radius: 8px;
+      }
+
+      .compare-col.bad {
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        margin-right: 24px;
+      }
+
+      .compare-col.good {
+        background: rgba(31, 90, 122, 0.18);
+        border: 1px solid rgba(90, 159, 212, 0.45);
+        margin-left: 24px;
+        box-shadow: 0 0 0 1px rgba(90, 159, 212, 0.08), 0 24px 60px rgba(0, 0, 0, 0.35);
+      }
+
+      .compare-label {
+        font-size: 14px;
+        font-weight: 700;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        margin-bottom: 18px;
+      }
+
+      .compare-label.bad {
+        color: #f87171;
+      }
+
+      .compare-label.good {
+        color: var(--accent-bright);
+      }
+
+      .compare-col h3 {
+        font-family: var(--font-display);
+        font-size: 40px;
+        font-weight: 650;
+        letter-spacing: -0.03em;
+        margin-bottom: 16px;
+      }
+
+      .compare-col p {
+        font-size: 26px;
+        line-height: 1.45;
+        color: rgba(255, 255, 255, 0.72);
+        max-width: 18ch;
+      }
+
+      .console {
+        position: absolute;
+        left: 120px;
+        right: 120px;
+        top: 90px;
+        bottom: 90px;
+        display: grid;
+        grid-template-columns: 420px 1fr;
+        gap: 28px;
+      }
+
+      .panel {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        overflow: hidden;
+        box-shadow: 0 18px 40px rgba(20, 24, 22, 0.08);
+      }
+
+      .panel-header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        padding: 22px 28px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .panel-header h2 {
+        font-size: 22px;
+        font-weight: 650;
+        color: var(--ink);
+      }
+
+      .panel-header .meta {
+        font-size: 16px;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .panel-body {
+        padding: 28px;
+      }
+
+      .field-label {
+        display: block;
+        font-size: 14px;
+        font-weight: 650;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin-bottom: 10px;
+      }
+
+      .seg-group {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-bottom: 28px;
+      }
+
+      .seg-btn {
+        border: 1px solid var(--line);
+        background: var(--bg-elevated);
+        color: var(--ink-soft);
+        border-radius: 6px;
+        padding: 14px 12px;
+        font-size: 18px;
+        font-weight: 600;
+        font-family: var(--font-body);
+      }
+
+      .seg-btn.active {
+        background: var(--accent-soft);
+        border-color: rgba(31, 90, 122, 0.35);
+        color: var(--accent);
+      }
+
+      .field-input {
+        width: 100%;
+        border: 1px solid var(--line);
+        background: var(--bg-elevated);
+        border-radius: 6px;
+        padding: 16px 18px;
+        font-size: 28px;
+        font-family: ui-monospace, monospace;
+        color: var(--ink);
+        margin-bottom: 12px;
+      }
+
+      .hint {
+        font-size: 15px;
+        color: var(--muted);
+        margin-bottom: 24px;
+      }
+
+      .btn-row {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin-bottom: 22px;
+      }
+
+      .btn {
+        height: 52px;
+        border-radius: 6px;
+        font-size: 18px;
+        font-weight: 650;
+        font-family: var(--font-body);
+        border: 1px solid transparent;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .btn-outline {
+        background: transparent;
+        border-color: var(--line);
+        color: var(--ink);
+      }
+
+      .btn-outline.pressed {
+        background: var(--accent-soft);
+        border-color: rgba(31, 90, 122, 0.4);
+        color: var(--accent);
+      }
+
+      .btn-accent {
+        background: var(--accent-cta);
+        color: #fff;
+      }
+
+      .btn-accent.pressed {
+        background: #174861;
+      }
+
+      .status-box {
+        border: 1px solid var(--line);
+        background: var(--bg-desk);
+        border-radius: 6px;
+        padding: 14px 16px;
+        font-size: 16px;
+        color: var(--ink-soft);
+        line-height: 1.45;
+        min-height: 52px;
+        margin-bottom: 18px;
+      }
+
+      .auction-box {
+        border: 1px solid var(--line);
+        background: var(--bg-desk);
+        border-radius: 6px;
+        padding: 16px;
+      }
+
+      .auction-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 12px;
+      }
+
+      .auction-top strong {
+        font-size: 16px;
+      }
+
+      .pill {
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        padding: 4px 10px;
+        border-radius: 999px;
+      }
+
+      .pill-open {
+        background: rgba(120, 91, 27, 0.16);
+        color: #785b1b;
+      }
+
+      .pill-closed,
+      .pill-best {
+        background: rgba(31, 107, 74, 0.12);
+        color: var(--success);
+      }
+
+      .bid-row,
+      .route-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 16px;
+        padding: 14px 0;
+        border-top: 1px solid var(--line);
+      }
+
+      .route-row:first-child {
+        border-top: 0;
+        padding-top: 0;
+      }
+
+      .route-row.best {
+        background: var(--accent-soft);
+        margin: 0 -10px;
+        padding-left: 10px;
+        padding-right: 10px;
+        border-radius: 6px;
+        border-top-color: transparent;
+      }
+
+      .route-name {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 22px;
+        font-weight: 650;
+      }
+
+      .route-out {
+        font-family: ui-monospace, monospace;
+        font-size: 22px;
+        font-weight: 700;
+        color: var(--accent);
+      }
+
+      .route-meta {
+        font-size: 15px;
+        color: var(--muted);
+        margin-top: 4px;
+      }
+
+      .winner-line {
+        margin-top: 12px;
+        padding-top: 12px;
+        border-top: 1px solid var(--line);
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--success);
+      }
+
+      .cursor {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 28px;
+        height: 28px;
+        border-radius: 50% 50% 50% 0;
+        background: var(--ink);
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+        z-index: 20;
+        pointer-events: none;
+        opacity: 0;
+        will-change: transform;
+      }
+
+      .cursor::after {
+        content: "";
+        position: absolute;
+        width: 10px;
+        height: 10px;
+        background: #fff;
+        border-radius: 50%;
+        top: 7px;
+        left: 7px;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="stage"
+      data-composition-id="intentflow-brag"
+      data-start="0"
+      data-duration="20"
+      data-width="1920"
+      data-height="1080"
+    >
+      <!-- SCENE 1: Hook 0–3.2 -->
+      <section id="scene-hook" class="scene scene-dark clip" data-start="0" data-duration="3.2" data-track-index="0">
+        <div class="glow" id="hook-glow"></div>
+        <div class="center-stack">
+          <p class="brand brand-xl" id="hook-brand">IntentFlow</p>
+          <h1 class="headline" id="hook-line">Sign once. Best path wins.</h1>
+        </div>
+      </section>
+
+      <!-- SCENE 2: Split 3.2–5.8 -->
+      <section id="scene-split" class="scene scene-dark clip" data-start="3.2" data-duration="2.6" data-track-index="0">
+        <div class="compare">
+          <article class="compare-col bad" id="col-bad">
+            <p class="compare-label bad">Without IntentFlow</p>
+            <h3>Manual venues</h3>
+            <p>Shop venues. Miss half the book.</p>
+          </article>
+          <article class="compare-col good" id="col-good">
+            <p class="compare-label good">With IntentFlow</p>
+            <h3>Quote → sign → OFA</h3>
+            <p>One quote. One signature.</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- SCENE 3: Quote surface 5.8–12.2 -->
+      <section id="scene-quote" class="scene scene-desk clip" data-start="5.8" data-duration="6.4" data-track-index="0">
+        <div class="console" id="console-quote">
+          <section class="panel" id="ticket-panel">
+            <div class="panel-header">
+              <h2>Trade ticket</h2>
+              <span class="meta" id="latency-meta">142ms</span>
+            </div>
+            <div class="panel-body">
+              <span class="field-label">Pair</span>
+              <div class="seg-group">
+                <div class="seg-btn active">XLM → USDC</div>
+                <div class="seg-btn">USDC → XLM</div>
+              </div>
+              <label class="field-label" for="amt">Amount</label>
+              <div class="field-input" id="amt">10</div>
+              <p class="hint">Slippage 0.5% · auction 8s · testnet</p>
+              <div class="btn-row">
+                <div class="btn btn-outline" id="btn-quotes">Get quotes</div>
+                <div class="btn btn-accent" id="btn-sign-dim">Sign intent &amp; open OFA</div>
+              </div>
+              <div class="status-box" id="status-quote">Status updates appear here after you quote or sign.</div>
+              <div class="auction-box">
+                <p style="font-size: 15px; color: var(--muted)">
+                  Live auction bids appear here after you sign an intent.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel" id="routes-panel">
+            <div class="panel-header">
+              <h2>Route comparison</h2>
+              <span class="meta" id="routes-count">—</span>
+            </div>
+            <div class="panel-body" id="routes-body">
+              <p id="routes-empty" style="padding: 72px 0; text-align: center; color: var(--muted); font-size: 20px">
+                Fetch quotes to compare SDEX, Soroban, and combined routes.
+              </p>
+              <div id="routes-list" style="display: none">
+                <div class="route-row" id="route-sdex">
+                  <div>
+                    <div class="route-name"><span>SDEX only</span></div>
+                    <p class="route-meta">classic · 1 hop · 12 bps impact</p>
+                  </div>
+                  <div class="route-out">9.84</div>
+                </div>
+                <div class="route-row" id="route-soroban">
+                  <div>
+                    <div class="route-name"><span>Soroban only</span></div>
+                    <p class="route-meta">soroban · 2 hops · 18 bps impact</p>
+                  </div>
+                  <div class="route-out">9.91</div>
+                </div>
+                <div class="route-row best" id="route-best">
+                  <div>
+                    <div class="route-name">
+                      <span>Best combined</span>
+                      <span class="pill pill-best">Best</span>
+                    </div>
+                    <p class="route-meta">hybrid · 2 hops · 8 bps impact · inventory</p>
+                  </div>
+                  <div class="route-out">10.07</div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+        <div class="cursor" id="cursor-a"></div>
+      </section>
+
+      <!-- SCENE 4: Auction 12.2–16.7 -->
+      <section id="scene-auction" class="scene scene-desk clip" data-start="12.2" data-duration="4.5" data-track-index="0">
+        <div class="console" id="console-auction">
+          <section class="panel">
+            <div class="panel-header">
+              <h2>Trade ticket</h2>
+              <span class="meta">142ms</span>
+            </div>
+            <div class="panel-body">
+              <span class="field-label">Pair</span>
+              <div class="seg-group">
+                <div class="seg-btn active">XLM → USDC</div>
+                <div class="seg-btn">USDC → XLM</div>
+              </div>
+              <label class="field-label">Amount</label>
+              <div class="field-input">10</div>
+              <p class="hint">Slippage 0.5% · auction 8s · testnet</p>
+              <div class="btn-row">
+                <div class="btn btn-outline">Get quotes</div>
+                <div class="btn btn-accent" id="btn-sign">Sign intent &amp; open OFA</div>
+              </div>
+              <div class="status-box" id="status-auction">Fetch quotes first.</div>
+              <div class="auction-box" id="auction-live">
+                <div class="auction-top">
+                  <strong>Live auction</strong>
+                  <span class="pill pill-open" id="auction-pill">open</span>
+                </div>
+                <p id="auction-wait" style="font-size: 15px; color: var(--muted)">Waiting for solver bids…</p>
+                <div class="bid-row" id="bid-row" style="opacity: 0; border-top: none; padding-top: 4px">
+                  <span style="font-size: 17px; color: var(--ink-soft)">reference-solver-1</span>
+                  <span style="font-family: ui-monospace, monospace; font-weight: 700; font-size: 17px">10.07</span>
+                </div>
+                <p class="winner-line" id="winner-line" style="opacity: 0">
+                  Winner reference-solver-1: 10.07
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-header">
+              <h2>Route comparison</h2>
+              <span class="meta">3 routes</span>
+            </div>
+            <div class="panel-body">
+              <div class="route-row">
+                <div>
+                  <div class="route-name"><span>SDEX only</span></div>
+                  <p class="route-meta">classic · 1 hop · 12 bps impact</p>
+                </div>
+                <div class="route-out">9.84</div>
+              </div>
+              <div class="route-row">
+                <div>
+                  <div class="route-name"><span>Soroban only</span></div>
+                  <p class="route-meta">soroban · 2 hops · 18 bps impact</p>
+                </div>
+                <div class="route-out">9.91</div>
+              </div>
+              <div class="route-row best">
+                <div>
+                  <div class="route-name">
+                    <span>Best combined</span>
+                    <span class="pill pill-best">Best</span>
+                  </div>
+                  <p class="route-meta">hybrid · 2 hops · 8 bps impact · inventory</p>
+                </div>
+                <div class="route-out">10.07</div>
+              </div>
+            </div>
+          </section>
+        </div>
+        <div class="cursor" id="cursor-b"></div>
+      </section>
+
+      <!-- SCENE 5: Outro 16.7–20 -->
+      <section id="scene-outro" class="scene scene-dark clip" data-start="16.7" data-duration="3.3" data-track-index="0">
+        <div class="glow" id="outro-glow"></div>
+        <div class="center-stack">
+          <p class="brand brand-lg" id="outro-brand">IntentFlow</p>
+          <p class="tagline" id="outro-tag">Sign once. Execute everywhere.</p>
+        </div>
+      </section>
+
+      <!-- Music -->
+      <audio
+        id="bgm"
+        data-start="0"
+        data-duration="20"
+        data-track-index="10"
+        data-volume="0.3"
+        src="assets/music/happy-beats-business-moves-vol-11-by-ende-dot-app.mp3"
+      ></audio>
+
+      <!-- SFX -->
+      <audio
+        id="sfx-hook"
+        data-start="1.55"
+        data-duration="0.12"
+        data-track-index="11"
+        data-volume="0.35"
+        src="assets/sfx/interface/bong_001.ogg"
+      ></audio>
+      <audio
+        id="sfx-col"
+        data-start="4.2"
+        data-duration="0.12"
+        data-track-index="12"
+        data-volume="0.28"
+        src="assets/sfx/impact/impactSoft_medium_000.ogg"
+      ></audio>
+      <audio
+        id="sfx-click-quote"
+        data-start="7.35"
+        data-duration="0.09"
+        data-track-index="13"
+        data-volume="0.4"
+        src="assets/sfx/ui/click1.ogg"
+      ></audio>
+      <audio
+        id="sfx-route1"
+        data-start="8.96"
+        data-duration="0.1"
+        data-track-index="14"
+        data-volume="0.28"
+        src="assets/sfx/interface/click_001.ogg"
+      ></audio>
+      <audio
+        id="sfx-route2"
+        data-start="10.01"
+        data-duration="0.05"
+        data-track-index="15"
+        data-volume="0.28"
+        src="assets/sfx/interface/click_002.ogg"
+      ></audio>
+      <audio
+        id="sfx-route3"
+        data-start="11.06"
+        data-duration="0.05"
+        data-track-index="16"
+        data-volume="0.32"
+        src="assets/sfx/interface/select_008.ogg"
+      ></audio>
+      <audio
+        id="sfx-sign"
+        data-start="12.55"
+        data-duration="0.09"
+        data-track-index="17"
+        data-volume="0.4"
+        src="assets/sfx/ui/click1.ogg"
+      ></audio>
+      <audio
+        id="sfx-bid"
+        data-start="13.7"
+        data-duration="0.2"
+        data-track-index="18"
+        data-volume="0.3"
+        src="assets/sfx/interface/switch_001.ogg"
+      ></audio>
+      <audio
+        id="sfx-win"
+        data-start="14.7"
+        data-duration="0.12"
+        data-track-index="19"
+        data-volume="0.38"
+        src="assets/sfx/interface/bong_001.ogg"
+      ></audio>
+      <audio
+        id="sfx-logo"
+        data-start="17.1"
+        data-duration="0.14"
+        data-track-index="20"
+        data-volume="0.3"
+        src="assets/sfx/impact/impactGeneric_light_000.ogg"
+      ></audio>
+
+      <script>
+        (function () {
+          const tl = gsap.timeline({ paused: true });
+
+          // Initial states
+          gsap.set("#hook-brand", { autoAlpha: 0, y: 28, scale: 0.96 });
+          gsap.set("#hook-line", { autoAlpha: 0, y: 18 });
+          gsap.set("#hook-glow", { autoAlpha: 0.35, scale: 0.9 });
+          gsap.set("#col-bad", { autoAlpha: 0, x: -40 });
+          gsap.set("#col-good", { autoAlpha: 0, x: 40 });
+          gsap.set("#console-quote", { autoAlpha: 0, y: 24 });
+          gsap.set("#ticket-panel", { filter: "brightness(1)" });
+          gsap.set(["#route-sdex", "#route-soroban", "#route-best"], { autoAlpha: 0, y: 12 });
+          gsap.set("#cursor-a", { autoAlpha: 0, x: 420, y: 620, rotation: 1, rotationZ: false });
+          gsap.set("#cursor-b", { autoAlpha: 0, x: 420, y: 680, rotation: 1 });
+          gsap.set("#console-auction", { autoAlpha: 1 });
+          gsap.set("#outro-brand", { autoAlpha: 0, y: 20 });
+          gsap.set("#outro-tag", { autoAlpha: 0, y: 14 });
+          gsap.set("#outro-glow", { autoAlpha: 0.25, scale: 0.92 });
+          gsap.set("#latency-meta", { autoAlpha: 0 });
+
+          function setText(sel, text) {
+            const el = document.querySelector(sel);
+            if (el) el.textContent = text;
+          }
+          function setClass(sel, className) {
+            const el = document.querySelector(sel);
+            if (el) el.className = className;
+          }
+
+          // === SCENE 1 — Hook ===
+          // beat-locked: 1.60s (hook claim)
+          tl.to("#hook-brand", { autoAlpha: 1, y: 0, scale: 1, duration: 0.7, ease: "power3.out" }, 0.15);
+          tl.to("#hook-glow", { autoAlpha: 0.55, scale: 1.05, duration: 1.2, ease: "sine.inOut" }, 0.2);
+          tl.to("#hook-line", { autoAlpha: 1, y: 0, duration: 0.55, ease: "power3.out" }, 1.55);
+          tl.to("#hook-glow", { autoAlpha: 0.7, scale: 1.08, duration: 0.8, ease: "sine.inOut" }, 1.55);
+          tl.to(["#hook-brand", "#hook-line"], { autoAlpha: 0, y: -10, duration: 0.35, ease: "power2.in" }, 2.95);
+          tl.set(["#hook-brand", "#hook-line"], { autoAlpha: 0 }, 3.2);
+
+          // === SCENE 2 — Split ===
+          tl.to("#col-bad", { autoAlpha: 1, x: 0, duration: 0.55, ease: "power3.out" }, 3.35);
+          // beat-locked: 5.80s near good column settle / scene bridge
+          tl.to("#col-good", { autoAlpha: 1, x: 0, duration: 0.55, ease: "power3.out" }, 4.2);
+          tl.to(["#col-bad", "#col-good"], { autoAlpha: 0, y: -12, duration: 0.25, ease: "power2.in" }, 5.55);
+          tl.set(["#col-bad", "#col-good"], { autoAlpha: 0 }, 5.8);
+
+          // === SCENE 3 — Quote surface ===
+          // beat-locked: 5.80s console reveal
+          tl.to("#console-quote", { autoAlpha: 1, y: 0, duration: 0.55, ease: "power3.out" }, 5.8);
+          tl.to("#ticket-panel", { boxShadow: "0 18px 40px rgba(31,90,122,0.12)", duration: 0.6 }, 5.9);
+
+          // Cursor click Get quotes ~7.35 (x/y transforms)
+          tl.to("#cursor-a", { autoAlpha: 1, duration: 0.2 }, 6.9);
+          tl.to("#cursor-a", { x: 310, y: 548, duration: 0.4, ease: "power2.out" }, 6.95);
+          tl.call(() => setClass("#btn-quotes", "btn btn-outline pressed"), null, 7.35);
+          tl.to("#cursor-a", { scale: 0.85, duration: 0.08 }, 7.35);
+          tl.to("#cursor-a", { scale: 1, duration: 0.12 }, 7.45);
+          tl.call(() => setText("#status-quote", "Quoting…"), null, 7.4);
+          tl.to("#cursor-a", { autoAlpha: 0, duration: 0.2 }, 7.7);
+
+          // Routes appear — beat-grid: 8.96, 10.01, 11.06
+          tl.call(() => setClass("#btn-quotes", "btn btn-outline"), null, 8.0);
+          tl.set("#routes-empty", { display: "none" }, 8.7);
+          tl.set("#routes-list", { display: "block" }, 8.7);
+          tl.call(() => setText("#routes-count", "3 routes"), null, 8.7);
+          tl.to("#latency-meta", { autoAlpha: 1, duration: 0.2 }, 8.7);
+          tl.call(() => setText("#status-quote", "3 routes · best_combined ready"), null, 8.7);
+          tl.to("#route-sdex", { autoAlpha: 1, y: 0, duration: 0.35, ease: "power2.out" }, 8.96);
+          tl.to("#route-soroban", { autoAlpha: 1, y: 0, duration: 0.35, ease: "power2.out" }, 10.01);
+          tl.to("#route-best", { autoAlpha: 1, y: 0, duration: 0.4, ease: "power2.out" }, 11.06);
+
+          // Soft presence pulse (audio-reactive stand-in when RMS extract unavailable)
+          tl.to("#routes-panel", { boxShadow: "0 18px 48px rgba(31,90,122,0.14)", duration: 0.5 }, 11.1);
+          tl.to("#console-quote", { autoAlpha: 0, duration: 0.2, ease: "power2.in" }, 12.0);
+          tl.set("#console-quote", { autoAlpha: 0 }, 12.2);
+
+          // === SCENE 4 — Auction ===
+          tl.fromTo(
+            "#console-auction",
+            { autoAlpha: 0, y: 16 },
+            { autoAlpha: 1, y: 0, duration: 0.4, ease: "power3.out" },
+            12.2
+          );
+          tl.to("#cursor-b", { autoAlpha: 1, duration: 0.15 }, 12.35);
+          tl.to("#cursor-b", { x: 310, y: 610, duration: 0.3, ease: "power2.out" }, 12.35);
+          // beat-locked: 12.65s sign / auction open
+          tl.call(() => setClass("#btn-sign", "btn btn-accent pressed"), null, 12.55);
+          tl.to("#cursor-b", { scale: 0.85, duration: 0.08 }, 12.55);
+          tl.to("#cursor-b", { scale: 1, autoAlpha: 0, duration: 0.2 }, 12.7);
+          tl.call(() => setText("#status-auction", "Auction open · 8s window"), null, 12.65);
+          tl.call(() => setText("#btn-sign", "Running auction…"), null, 12.7);
+
+          tl.to("#auction-wait", { autoAlpha: 0, duration: 0.2 }, 13.5);
+          tl.to("#bid-row", { autoAlpha: 1, duration: 0.3, ease: "power2.out" }, 13.7);
+          tl.call(() => setText("#status-auction", "Auction open · 1 bid · 4s left"), null, 13.7);
+
+          tl.call(() => {
+            setClass("#auction-pill", "pill pill-closed");
+            setText("#auction-pill", "closed");
+          }, null, 14.7);
+          tl.to("#winner-line", { autoAlpha: 1, duration: 0.35, ease: "power2.out" }, 14.7);
+          tl.call(() => setText("#status-auction", "Won by reference-solver-1 · 10.07 out"), null, 14.7);
+          tl.call(() => {
+            setText("#btn-sign", "Sign intent & open OFA");
+            setClass("#btn-sign", "btn btn-accent");
+          }, null, 15.2);
+          tl.to("#console-auction", { autoAlpha: 0, duration: 0.25, ease: "power2.in" }, 16.45);
+          tl.set("#console-auction", { autoAlpha: 0 }, 16.7);
+
+          // === SCENE 5 — Outro ===
+          tl.to("#outro-brand", { autoAlpha: 1, y: 0, duration: 0.55, ease: "power3.out" }, 16.85);
+          tl.to("#outro-glow", { autoAlpha: 0.55, scale: 1.05, duration: 1.0, ease: "sine.out" }, 16.9);
+          tl.to("#outro-tag", { autoAlpha: 1, y: 0, duration: 0.5, ease: "power3.out" }, 17.35);
+          tl.to("#outro-glow", { autoAlpha: 0.4, duration: 1.2, ease: "sine.inOut" }, 18.5);
+
+          window.__timelines = window.__timelines || {};
+          window.__timelines["intentflow-brag"] = tl;
+        })();
+      </script>
+    </div>
+  </body>
+</html>
