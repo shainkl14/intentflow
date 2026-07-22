@@ -1,0 +1,8 @@
+FROM node:20-alpine
+WORKDIR /app
+COPY package.json package-lock.json* ./
+COPY packages ./packages
+COPY solvers ./solvers
+RUN npm install
+EXPOSE 8787
+CMD ["npm", "run", "dev", "-w", "@stellar-intent/intent-api"]
